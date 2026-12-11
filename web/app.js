@@ -93,6 +93,15 @@ function montarControles() {
   ligar("f-tipo-sinistro", function (t) { estado.filtros.tipo_sinistro = intOuNull(t.value); });
   ligar("f-envolvido", function (t) { estado.filtros.envolvido = t.value; });
   ligar("f-so-fatais", function (t) { estado.filtros.so_fatais = t.checked; });
+  // leva os filtros globais atuais para o gerador de boletins
+  el("link-boletim").addEventListener("click", function () {
+    var f = estado.filtros, q = new URLSearchParams();
+    ["municipio", "ano", "ano_inicio", "ano_fim", "tipo_via"].forEach(function (k) { if (f[k] !== null) q.set(k, f[k]); });
+    if (f.ano !== null) { q.delete("ano_inicio"); q.delete("ano_fim"); }
+    q.set("incluir_notificacoes", f.incluir_notificacoes ? "1" : "0");
+    q.set("gravidade_vitima", f.gravidade_vitima);
+    this.href = "boletim.html?" + q.toString();
+  });
   el("f-limpar").addEventListener("click", function () {
     var aba = estado.aba; estado = copiarPadrao(); estado.aba = aba; mudouFiltro();
   });

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boletim de Segurança Viária · RMBS</title>
+<link rel="stylesheet" href="boletim.css">
+<style id="estilo-pagina"></style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= Painel de opções (só na tela) ================= -->
+  <aside class="opcoes" aria-label="Opções do boletim">
+    <div class="marca">
+      <img src="assets/logos/fatec-rubens-lara.png" alt="Fatec Rubens Lara">
+      <img src="assets/logos/cps.svg" alt="Centro Paula Souza">
+    </div>
+    <h1>Gerador de boletins em PDF</h1>
+    <p class="lead">Escolha o período e os filtros, confira a prévia ao lado e clique em <b>Gerar PDF</b>. <a class="voltar" href="index.html" id="link-voltar">← Voltar ao painel</a></p>
+
+    <div id="aviso-mock" class="aviso-op" hidden>Atenção: os dados reais não foram encontrados. O boletim está usando <b>dados fictícios</b>.</div>
+
+    <div class="grupo">
+      <p class="tit">1. Período</p>
+      <div class="campo">
+        <span class="rot">Tipo de período</span>
+        <div class="segmentos" role="radiogroup" aria-label="Tipo de período">
+          <label><input type="radio" name="b-modo" value="ano"> Um ano</label>
+          <label><input type="radio" name="b-modo" value="intervalo" checked> Intervalo</label>
+        </div>
+      </div>
+      <div class="campo" id="campo-ano" hidden>
+        <label for="b-ano">Ano</label>
+        <select id="b-ano"></select>
+        <span class="ajuda">Com um ano escolhido, o boletim compara com o ano anterior.</span>
+      </div>
+      <div class="lado" id="campo-intervalo">
+        <div class="campo"><label for="b-ano-ini">De</label><select id="b-ano-ini"></select></div>
+        <div class="campo"><label for="b-ano-fim">Até</label><select id="b-ano-fim"></select></div>
+      </div>
+      <div class="atalhos" aria-label="Atalhos de período">
+        <button type="button" data-atalho="2019-2025">2019–2025 (anos completos)</button>
+        <button type="button" data-atalho="ultimo">Último ano completo</button>
+        <button type="button" data-atalho="2023-2025">Últimos 3 anos</button>
+        <button type="button" data-atalho="2015-2026">Série inteira (só óbitos)</button>
+      </div>
+      <div id="aviso-periodo" class="aviso-op" hidden></div>
+    </div>
+
+    <div class="grupo">
+      <p class="tit">2. Recorte</p>
+      <div class="campo">
+        <label for="b-municipio">Município</label>
+        <select id="b-municipio"></select>
+        <span class="ajuda">Com um município escolhido, a tabela de municípios destaca a posição dele na região.</span>
+      </div>
+      <div class="campo">
+        <label for="b-tipo-via">Tipo de via</label>
+        <select id="b-tipo-via"></select>
+      </div>
+      <div class="campo">
+        <label for="b-gravidade">Base dos gráficos de vítimas</label>
+        <select id="b-gravidade">
+          <option value="fatal">Só óbitos</option>
+          <option value="fatal_grave">Óbitos + feridos graves</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="b-notificacoes" checked>
+        <span>Incluir notificações<small>Registros simples, quase sempre sem vítimas. Sem eles, a letalidade fica maior porque o total de sinistros diminui.</small></span></label>
+    </div>
+
+    <div class="grupo">
+      <p class="tit">3. Conteúdo</p>
+      <div id="lista-secoes"></div>
+      <div class="atalhos">
+        <button type="button" id="sec-todas">Marcar todas</button>
+        <button type="button" id="sec-essencial">Só o essencial</button>
+      </div>
+      <label class="check"><input type="checkbox" id="b-quebra">
+        <span>Cada seção começa em nova página<small>Desmarcado, o PDF fica mais curto: as seções seguem umas após as outras, sem cortar gráficos.</small></span></label>
+    </div>
+
+    <div class="grupo">
+      <p class="tit">4. Personalização</p>
+      <div class="campo">
+        <label for="b-titulo">Título</label>
+        <input type="text" id="b-titulo" maxlength="80" placeholder="Boletim de Segurança Viária">
+      </div>
+      <div class="campo">
+        <label for="b-edicao">Edição / número (opcional)</label>
+        <input type="text" id="b-edicao" maxlength="40" placeholder="Ex.: Nº 1 · Dezembro de 2026">
+      </div>
+      <div class="campo">
+        <label for="b-autor">Elaborado por (opcional)</label>
+        <input type="text" id="b-autor" maxlength="120" placeholder="Ex.: Equipe do projeto · Curso de Ciência de Dados">
+      </div>
+      <div class="campo">
+        <label for="b-destino">Destinado a (opcional)</label>
+        <input type="text" id="b-destino" maxlength="120" placeholder="Ex.: Secretaria Municipal de Trânsito">
+      </div>
+      <div class="campo">
+        <label for="b-apresentacao">Texto de apresentação (opcional)</label>
+        <textarea id="b-apresentacao" maxlength="1500" placeholder="Aparece no início do boletim, antes do resumo."></textarea>
+      </div>
+    </div>
+
+    <div class="acoes">
+      <button type="button" class="btn-gerar" id="b-gerar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        Gerar PDF
+      </button>
+      <p class="dica-pdf">Na janela que abrir, escolha <b>“Salvar como PDF”</b> como destino. Para sair com as cores, deixe marcada a opção <b>“Gráficos de plano de fundo”</b>.</p>
+    </div>
+  </aside>
+
+  <!-- ================= Pré-visualização / documento ================= -->
+  <main class="previa">
+    <div class="rotulo-previa"><span>Pré-visualização (folhas A4)</span><span id="contagem-secoes"></span></div>
+    <div id="documento" class="doc"></div>
+  </main>
+</div>
+
+<script src="data/data.js"></script>
+<script src="data/data.mock.js"></script>
+<script src="js/calculos.js"></script>
+<script src="js/boletim.js"></script>
+</body>
+</html>
