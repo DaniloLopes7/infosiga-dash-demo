@@ -1,0 +1,1453 @@
+{
+  "status": "ok",
+  "metodo_ranking": "modelo",
+  "alvo": "fatal",
+  "periodo": [
+    2019,
+    2026
+  ],
+  "n_amostras": 43908,
+  "n_fatais": 1746,
+  "validacao": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42)",
+  "variaveis": [
+    {
+      "variavel": "turno",
+      "rotulo": "Turno"
+    },
+    {
+      "variavel": "dia_semana",
+      "rotulo": "Dia da semana"
+    },
+    {
+      "variavel": "mes",
+      "rotulo": "Mês"
+    },
+    {
+      "variavel": "tipo_via",
+      "rotulo": "Tipo de via"
+    },
+    {
+      "variavel": "municipio",
+      "rotulo": "Município"
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "rotulo": "Tipo de sinistro"
+    },
+    {
+      "variavel": "verao",
+      "rotulo": "Temporada de verão"
+    },
+    {
+      "variavel": "env_moto",
+      "rotulo": "Motocicleta envolvida"
+    },
+    {
+      "variavel": "env_pedestre",
+      "rotulo": "Pedestre envolvido"
+    },
+    {
+      "variavel": "env_bicicleta",
+      "rotulo": "Bicicleta envolvida"
+    },
+    {
+      "variavel": "env_pesado",
+      "rotulo": "Ônibus ou caminhão envolvido"
+    },
+    {
+      "variavel": "qtd_automovel",
+      "rotulo": "Nº de automóveis envolvidos"
+    }
+  ],
+  "modelos": [
+    {
+      "nome": "arvore_decisao",
+      "rotulo": "Árvore de decisão",
+      "metricas": {
+        "roc_auc": {
+          "media": 0.809,
+          "dp": 0.006
+        },
+        "pr_auc": {
+          "media": 0.221,
+          "dp": 0.016
+        },
+        "recall_fatal": {
+          "media": 0.798,
+          "dp": 0.018
+        },
+        "precisao_fatal": {
+          "media": 0.092,
+          "dp": 0.002
+        },
+        "f1_fatal": {
+          "media": 0.165,
+          "dp": 0.004
+        }
+      },
+      "matriz_confusao": {
+        "vn": 28437,
+        "fp": 13725,
+        "fn": 353,
+        "vp": 1393
+      },
+      "limiar": 0.5
+    },
+    {
+      "nome": "random_forest",
+      "rotulo": "Random Forest",
+      "metricas": {
+        "roc_auc": {
+          "media": 0.827,
+          "dp": 0.005
+        },
+        "pr_auc": {
+          "media": 0.273,
+          "dp": 0.019
+        },
+        "recall_fatal": {
+          "media": 0.735,
+          "dp": 0.012
+        },
+        "precisao_fatal": {
+          "media": 0.119,
+          "dp": 0.002
+        },
+        "f1_fatal": {
+          "media": 0.205,
+          "dp": 0.004
+        }
+      },
+      "matriz_confusao": {
+        "vn": 32637,
+        "fp": 9525,
+        "fn": 462,
+        "vp": 1284
+      },
+      "limiar": 0.5
+    }
+  ],
+  "modelo_escolhido": "random_forest",
+  "linha_base": {
+    "taxa_fatal": 0.0398
+  },
+  "importancias": [
+    {
+      "variavel": "tipo_via",
+      "rotulo": "Tipo de via",
+      "importancia": 0.2619
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "rotulo": "Tipo de sinistro",
+      "importancia": 0.1975
+    },
+    {
+      "variavel": "qtd_automovel",
+      "rotulo": "Nº de automóveis envolvidos",
+      "importancia": 0.0876
+    },
+    {
+      "variavel": "turno",
+      "rotulo": "Turno",
+      "importancia": 0.0871
+    },
+    {
+      "variavel": "env_pedestre",
+      "rotulo": "Pedestre envolvido",
+      "importancia": 0.0862
+    },
+    {
+      "variavel": "env_bicicleta",
+      "rotulo": "Bicicleta envolvida",
+      "importancia": 0.0603
+    },
+    {
+      "variavel": "municipio",
+      "rotulo": "Município",
+      "importancia": 0.0552
+    },
+    {
+      "variavel": "env_pesado",
+      "rotulo": "Ônibus ou caminhão envolvido",
+      "importancia": 0.047
+    },
+    {
+      "variavel": "env_moto",
+      "rotulo": "Motocicleta envolvida",
+      "importancia": 0.0409
+    },
+    {
+      "variavel": "mes",
+      "rotulo": "Mês",
+      "importancia": 0.0368
+    },
+    {
+      "variavel": "dia_semana",
+      "rotulo": "Dia da semana",
+      "importancia": 0.0342
+    },
+    {
+      "variavel": "verao",
+      "rotulo": "Temporada de verão",
+      "importancia": 0.0054
+    }
+  ],
+  "shap_global": [
+    {
+      "variavel": "tipo_via",
+      "rotulo": "Tipo de via",
+      "media_abs": 0.11094
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "rotulo": "Tipo de sinistro",
+      "media_abs": 0.06833
+    },
+    {
+      "variavel": "qtd_automovel",
+      "rotulo": "Nº de automóveis envolvidos",
+      "media_abs": 0.05493
+    },
+    {
+      "variavel": "turno",
+      "rotulo": "Turno",
+      "media_abs": 0.03649
+    },
+    {
+      "variavel": "env_pedestre",
+      "rotulo": "Pedestre envolvido",
+      "media_abs": 0.03407
+    },
+    {
+      "variavel": "env_pesado",
+      "rotulo": "Ônibus ou caminhão envolvido",
+      "media_abs": 0.02464
+    },
+    {
+      "variavel": "env_bicicleta",
+      "rotulo": "Bicicleta envolvida",
+      "media_abs": 0.02133
+    },
+    {
+      "variavel": "municipio",
+      "rotulo": "Município",
+      "media_abs": 0.02027
+    },
+    {
+      "variavel": "env_moto",
+      "rotulo": "Motocicleta envolvida",
+      "media_abs": 0.01438
+    },
+    {
+      "variavel": "dia_semana",
+      "rotulo": "Dia da semana",
+      "media_abs": 0.01217
+    },
+    {
+      "variavel": "mes",
+      "rotulo": "Mês",
+      "media_abs": 0.00986
+    },
+    {
+      "variavel": "verao",
+      "rotulo": "Temporada de verão",
+      "media_abs": 0.00204
+    }
+  ],
+  "shap_categorias": [
+    {
+      "variavel": "tipo_via",
+      "valor": "ESTRADAS E RODOVIAS",
+      "rotulo": "Rodovia",
+      "rotulo_variavel": "Tipo de via",
+      "shap_medio": 0.17717,
+      "n": 8450,
+      "taxa_fatal": 10.12,
+      "explicacao": "Sinistros em rodovia têm mais chance de ser fatais (10,1% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "valor": "ATROPELAMENTO",
+      "rotulo": "Atropelamento",
+      "rotulo_variavel": "Tipo de sinistro",
+      "shap_medio": 0.14153,
+      "n": 4057,
+      "taxa_fatal": 12.89,
+      "explicacao": "Sinistros do tipo atropelamento têm mais chance de ser fatais (12,9% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "turno",
+      "valor": "MADRUGADA",
+      "rotulo": "Madrugada (0h–6h)",
+      "rotulo_variavel": "Turno",
+      "shap_medio": 0.12288,
+      "n": 3765,
+      "taxa_fatal": 9.54,
+      "explicacao": "Sinistros no turno madrugada têm mais chance de ser fatais (9,5% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "valor": "CHOQUE",
+      "rotulo": "Choque",
+      "rotulo_variavel": "Tipo de sinistro",
+      "shap_medio": 0.10314,
+      "n": 3465,
+      "taxa_fatal": 7.19,
+      "explicacao": "Sinistros do tipo choque têm mais chance de ser fatais (7,2% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "env_pesado",
+      "valor": "1",
+      "rotulo": "Com ônibus ou caminhão",
+      "rotulo_variavel": "Ônibus ou caminhão envolvido",
+      "shap_medio": 0.09906,
+      "n": 3641,
+      "taxa_fatal": 9.31,
+      "explicacao": "Sinistros com ônibus ou caminhão têm mais chance de ser fatais (9,3% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "env_pedestre",
+      "valor": "1",
+      "rotulo": "Com pedestre",
+      "rotulo_variavel": "Pedestre envolvido",
+      "shap_medio": 0.09795,
+      "n": 4062,
+      "taxa_fatal": 13.0,
+      "explicacao": "Sinistros com pedestre têm mais chance de ser fatais (13,0% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "env_bicicleta",
+      "valor": "1",
+      "rotulo": "Com bicicleta",
+      "rotulo_variavel": "Bicicleta envolvida",
+      "shap_medio": 0.07252,
+      "n": 3534,
+      "taxa_fatal": 8.06,
+      "explicacao": "Sinistros com bicicleta têm mais chance de ser fatais (8,1% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "PERUIBE",
+      "rotulo": "Peruíbe",
+      "rotulo_variavel": "Município",
+      "shap_medio": 0.04816,
+      "n": 1489,
+      "taxa_fatal": 7.19,
+      "explicacao": "Sinistros em Peruíbe têm mais chance de ser fatais (7,2% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "ITANHAEM",
+      "rotulo": "Itanhaém",
+      "rotulo_variavel": "Município",
+      "shap_medio": 0.03899,
+      "n": 1834,
+      "taxa_fatal": 9.6,
+      "explicacao": "Sinistros em Itanhaém têm mais chance de ser fatais (9,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "BERTIOGA",
+      "rotulo": "Bertioga",
+      "rotulo_variavel": "Município",
+      "shap_medio": 0.02043,
+      "n": 2181,
+      "taxa_fatal": 6.69,
+      "explicacao": "Sinistros em Bertioga têm mais chance de ser fatais (6,7% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "MONGAGUA",
+      "rotulo": "Mongaguá",
+      "rotulo_variavel": "Município",
+      "shap_medio": 0.01786,
+      "n": 1107,
+      "taxa_fatal": 6.68,
+      "explicacao": "Sinistros em Mongaguá têm mais chance de ser fatais (6,7% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "12",
+      "rotulo": "Dez",
+      "rotulo_variavel": "Mês",
+      "shap_medio": 0.01755,
+      "n": 3752,
+      "taxa_fatal": 4.61,
+      "explicacao": "Sinistros em dez têm mais chance de ser fatais (4,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "DOM",
+      "rotulo": "Dom",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": 0.01753,
+      "n": 6177,
+      "taxa_fatal": 5.21,
+      "explicacao": "Sinistros em dom têm mais chance de ser fatais (5,2% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "SAO VICENTE",
+      "rotulo": "São Vicente",
+      "rotulo_variavel": "Município",
+      "shap_medio": 0.00601,
+      "n": 7574,
+      "taxa_fatal": 3.66,
+      "explicacao": "Sinistros em São Vicente têm mais chance de ser fatais (3,7% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "SAB",
+      "rotulo": "Sáb",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": 0.00588,
+      "n": 6945,
+      "taxa_fatal": 4.62,
+      "explicacao": "Sinistros em sáb têm mais chance de ser fatais (4,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "7",
+      "rotulo": "Jul",
+      "rotulo_variavel": "Mês",
+      "shap_medio": 0.00557,
+      "n": 3669,
+      "taxa_fatal": 4.5,
+      "explicacao": "Sinistros em jul têm mais chance de ser fatais (4,5% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "CUBATAO",
+      "rotulo": "Cubatão",
+      "rotulo_variavel": "Município",
+      "shap_medio": 0.00245,
+      "n": 3155,
+      "taxa_fatal": 6.66,
+      "explicacao": "Sinistros em Cubatão quase não mudam a chance de o sinistro ser fatal (6,7% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "turno",
+      "valor": "NOITE",
+      "rotulo": "Noite (18h–24h)",
+      "rotulo_variavel": "Turno",
+      "shap_medio": 0.00223,
+      "n": 12842,
+      "taxa_fatal": 4.94,
+      "explicacao": "Sinistros no turno noite quase não mudam a chance de o sinistro ser fatal (4,9% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "SEX",
+      "rotulo": "Sex",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": 0.00036,
+      "n": 7006,
+      "taxa_fatal": 4.21,
+      "explicacao": "Sinistros em sex quase não mudam a chance de o sinistro ser fatal (4,2% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "9",
+      "rotulo": "Set",
+      "rotulo_variavel": "Mês",
+      "shap_medio": 7e-05,
+      "n": 3494,
+      "taxa_fatal": 4.61,
+      "explicacao": "Sinistros em set quase não mudam a chance de o sinistro ser fatal (4,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "4",
+      "rotulo": "Abr",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.00043,
+      "n": 3366,
+      "taxa_fatal": 3.98,
+      "explicacao": "Sinistros em abr quase não mudam a chance de o sinistro ser fatal (4,0% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "GUARUJA",
+      "rotulo": "Guarujá",
+      "rotulo_variavel": "Município",
+      "shap_medio": -0.00125,
+      "n": 7063,
+      "taxa_fatal": 2.93,
+      "explicacao": "Sinistros em Guarujá quase não mudam a chance de o sinistro ser fatal (2,9% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "PRAIA GRANDE",
+      "rotulo": "Praia Grande",
+      "rotulo_variavel": "Município",
+      "shap_medio": -0.00145,
+      "n": 7658,
+      "taxa_fatal": 3.59,
+      "explicacao": "Sinistros em Praia Grande quase não mudam a chance de o sinistro ser fatal (3,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "verao",
+      "valor": "1",
+      "rotulo": "Temporada de verão",
+      "rotulo_variavel": "Temporada de verão",
+      "shap_medio": -0.00368,
+      "n": 11658,
+      "taxa_fatal": 3.84,
+      "explicacao": "Sinistros na temporada de verão quase não mudam a chance de o sinistro ser fatal (3,8% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "10",
+      "rotulo": "Out",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.00375,
+      "n": 3879,
+      "taxa_fatal": 3.82,
+      "explicacao": "Sinistros em out quase não mudam a chance de o sinistro ser fatal (3,8% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "5",
+      "rotulo": "Mai",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.00376,
+      "n": 3645,
+      "taxa_fatal": 4.39,
+      "explicacao": "Sinistros em mai quase não mudam a chance de o sinistro ser fatal (4,4% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "3",
+      "rotulo": "Mar",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.00774,
+      "n": 3677,
+      "taxa_fatal": 4.16,
+      "explicacao": "Sinistros em mar têm menos chance de ser fatais (4,2% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "8",
+      "rotulo": "Ago",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.00782,
+      "n": 3835,
+      "taxa_fatal": 3.57,
+      "explicacao": "Sinistros em ago têm menos chance de ser fatais (3,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "11",
+      "rotulo": "Nov",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.01033,
+      "n": 3291,
+      "taxa_fatal": 3.37,
+      "explicacao": "Sinistros em nov têm menos chance de ser fatais (3,4% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "6",
+      "rotulo": "Jun",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.01069,
+      "n": 3598,
+      "taxa_fatal": 3.89,
+      "explicacao": "Sinistros em jun têm menos chance de ser fatais (3,9% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "SEG",
+      "rotulo": "Seg",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": -0.01072,
+      "n": 5995,
+      "taxa_fatal": 3.44,
+      "explicacao": "Sinistros em seg têm menos chance de ser fatais (3,4% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "2",
+      "rotulo": "Fev",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.01115,
+      "n": 3547,
+      "taxa_fatal": 3.61,
+      "explicacao": "Sinistros em fev têm menos chance de ser fatais (3,6% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "QUA",
+      "rotulo": "Qua",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": -0.01314,
+      "n": 5910,
+      "taxa_fatal": 3.45,
+      "explicacao": "Sinistros em qua têm menos chance de ser fatais (3,5% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "env_moto",
+      "valor": "1",
+      "rotulo": "Com motocicleta",
+      "rotulo_variavel": "Motocicleta envolvida",
+      "shap_medio": -0.01376,
+      "n": 29858,
+      "taxa_fatal": 2.95,
+      "explicacao": "Sinistros com motocicleta têm menos chance de ser fatais (3,0% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "QUI",
+      "rotulo": "Qui",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": -0.01408,
+      "n": 6012,
+      "taxa_fatal": 3.24,
+      "explicacao": "Sinistros em qui têm menos chance de ser fatais (3,2% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "dia_semana",
+      "valor": "TER",
+      "rotulo": "Ter",
+      "rotulo_variavel": "Dia da semana",
+      "shap_medio": -0.02053,
+      "n": 5863,
+      "taxa_fatal": 3.46,
+      "explicacao": "Sinistros em ter têm menos chance de ser fatais (3,5% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "mes",
+      "valor": "1",
+      "rotulo": "Jan",
+      "rotulo_variavel": "Mês",
+      "shap_medio": -0.0217,
+      "n": 4155,
+      "taxa_fatal": 3.27,
+      "explicacao": "Sinistros em jan têm menos chance de ser fatais (3,3% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "valor": "OUTROS",
+      "rotulo": "Outros",
+      "rotulo_variavel": "Tipo de sinistro",
+      "shap_medio": -0.03672,
+      "n": 7160,
+      "taxa_fatal": 3.35,
+      "explicacao": "Sinistros do tipo outros têm menos chance de ser fatais (3,4% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "turno",
+      "valor": "MANHA",
+      "rotulo": "Manhã (6h–12h)",
+      "rotulo_variavel": "Turno",
+      "shap_medio": -0.03684,
+      "n": 12156,
+      "taxa_fatal": 2.85,
+      "explicacao": "Sinistros no turno manhã têm menos chance de ser fatais (2,8% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "turno",
+      "valor": "TARDE",
+      "rotulo": "Tarde (12h–18h)",
+      "rotulo_variavel": "Turno",
+      "shap_medio": -0.04145,
+      "n": 15145,
+      "taxa_fatal": 2.69,
+      "explicacao": "Sinistros no turno tarde têm menos chance de ser fatais (2,7% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "municipio",
+      "valor": "SANTOS",
+      "rotulo": "Santos",
+      "rotulo_variavel": "Município",
+      "shap_medio": -0.04615,
+      "n": 11847,
+      "taxa_fatal": 2.31,
+      "explicacao": "Sinistros em Santos têm menos chance de ser fatais (2,3% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "tipo_sinistro",
+      "valor": "COLISAO",
+      "rotulo": "Colisão",
+      "rotulo_variavel": "Tipo de sinistro",
+      "shap_medio": -0.06097,
+      "n": 29226,
+      "taxa_fatal": 2.51,
+      "explicacao": "Sinistros do tipo colisão têm menos chance de ser fatais (2,5% fatais vs. 4,0% no geral)."
+    },
+    {
+      "variavel": "tipo_via",
+      "valor": "VIAS URBANAS",
+      "rotulo": "Urbana",
+      "rotulo_variavel": "Tipo de via",
+      "shap_medio": -0.09541,
+      "n": 35458,
+      "taxa_fatal": 2.51,
+      "explicacao": "Sinistros em via urbana têm menos chance de ser fatais (2,5% fatais vs. 4,0% no geral)."
+    }
+  ],
+  "regras_arvore": [
+    {
+      "texto": "SE Rodovia E Atropelamento E Noite (18h–24h) → 50,6% fatais (vs. 4,0% geral)",
+      "n": 338,
+      "taxa_fatal": 50.59
+    },
+    {
+      "texto": "SE Rodovia E Atropelamento E não Noite (18h–24h) → 39,4% fatais (vs. 4,0% geral)",
+      "n": 284,
+      "taxa_fatal": 39.44
+    },
+    {
+      "texto": "SE Rodovia E não Atropelamento E Com bicicleta → 28,8% fatais (vs. 4,0% geral)",
+      "n": 413,
+      "taxa_fatal": 28.81
+    },
+    {
+      "texto": "SE Rodovia E não Atropelamento E Sem bicicleta E Madrugada (0h–6h) → 12,6% fatais (vs. 4,0% geral)",
+      "n": 871,
+      "taxa_fatal": 12.63
+    },
+    {
+      "texto": "SE Urbana E Colisão E Nº de automóveis envolvidos ≤ 0 E Sem motocicleta → 11,7% fatais (vs. 4,0% geral)",
+      "n": 571,
+      "taxa_fatal": 11.73
+    },
+    {
+      "texto": "SE Urbana E Outros E Com bicicleta → 10,5% fatais (vs. 4,0% geral)",
+      "n": 295,
+      "taxa_fatal": 10.51
+    },
+    {
+      "texto": "SE Urbana E não Colisão E não Outros E Nº de automóveis envolvidos ≤ 0 → 10,5% fatais (vs. 4,0% geral)",
+      "n": 2429,
+      "taxa_fatal": 10.5
+    },
+    {
+      "texto": "SE Rodovia E não Atropelamento E Sem bicicleta E não Madrugada (0h–6h) → 5,2% fatais (vs. 4,0% geral)",
+      "n": 6544,
+      "taxa_fatal": 5.24
+    }
+  ],
+  "ranking": {
+    "municipios": [
+      {
+        "municipio": 3,
+        "sinistros": 2641,
+        "obitos": 175,
+        "letalidade": 6.6,
+        "obitos_100mil": 22.2,
+        "risco_medio": 0.4818,
+        "score": 71,
+        "posicao": 1
+      },
+      {
+        "municipio": 1,
+        "sinistros": 4124,
+        "obitos": 194,
+        "letalidade": 4.7,
+        "obitos_100mil": 24.6,
+        "risco_medio": 0.5017,
+        "score": 65,
+        "posicao": 2
+      },
+      {
+        "municipio": 8,
+        "sinistros": 10064,
+        "obitos": 300,
+        "letalidade": 3.0,
+        "obitos_100mil": 13.0,
+        "risco_medio": 0.3564,
+        "score": 64,
+        "posicao": 3
+      },
+      {
+        "municipio": 6,
+        "sinistros": 9624,
+        "obitos": 300,
+        "letalidade": 3.1,
+        "obitos_100mil": 12.2,
+        "risco_medio": 0.3336,
+        "score": 63,
+        "posicao": 4
+      },
+      {
+        "municipio": 0,
+        "sinistros": 3010,
+        "obitos": 143,
+        "letalidade": 4.8,
+        "obitos_100mil": 31.8,
+        "risco_medio": 0.4891,
+        "score": 53,
+        "posicao": 5
+      },
+      {
+        "municipio": 7,
+        "sinistros": 14106,
+        "obitos": 272,
+        "letalidade": 1.9,
+        "obitos_100mil": 9.3,
+        "risco_medio": 0.275,
+        "score": 44,
+        "posicao": 6
+      },
+      {
+        "municipio": 5,
+        "sinistros": 1883,
+        "obitos": 107,
+        "letalidade": 5.7,
+        "obitos_100mil": 22.4,
+        "risco_medio": 0.3734,
+        "score": 41,
+        "posicao": 7
+      },
+      {
+        "municipio": 2,
+        "sinistros": 9049,
+        "obitos": 216,
+        "letalidade": 2.4,
+        "obitos_100mil": 10.7,
+        "risco_medio": 0.3235,
+        "score": 39,
+        "posicao": 8
+      },
+      {
+        "municipio": 4,
+        "sinistros": 1483,
+        "obitos": 69,
+        "letalidade": 4.7,
+        "obitos_100mil": 15.9,
+        "risco_medio": 0.4465,
+        "score": 33,
+        "posicao": 9
+      }
+    ],
+    "periodos": [
+      {
+        "dia_semana": 5,
+        "turno": 0,
+        "sinistros": 1112,
+        "obitos": 87,
+        "letalidade": 7.8,
+        "risco_medio": 0.5198,
+        "score": 77,
+        "posicao": 1
+      },
+      {
+        "dia_semana": 6,
+        "turno": 0,
+        "sinistros": 1335,
+        "obitos": 84,
+        "letalidade": 6.3,
+        "risco_medio": 0.5017,
+        "score": 69,
+        "posicao": 2
+      },
+      {
+        "dia_semana": 4,
+        "turno": 0,
+        "sinistros": 593,
+        "obitos": 57,
+        "letalidade": 9.6,
+        "risco_medio": 0.5479,
+        "score": 69,
+        "posicao": 3
+      },
+      {
+        "dia_semana": 5,
+        "turno": 3,
+        "sinistros": 2866,
+        "obitos": 110,
+        "letalidade": 3.8,
+        "risco_medio": 0.3797,
+        "score": 65,
+        "posicao": 4
+      },
+      {
+        "dia_semana": 4,
+        "turno": 3,
+        "sinistros": 2893,
+        "obitos": 105,
+        "letalidade": 3.6,
+        "risco_medio": 0.3758,
+        "score": 61,
+        "posicao": 5
+      },
+      {
+        "dia_semana": 6,
+        "turno": 3,
+        "sinistros": 2607,
+        "obitos": 98,
+        "letalidade": 3.8,
+        "risco_medio": 0.4014,
+        "score": 60,
+        "posicao": 6
+      },
+      {
+        "dia_semana": 2,
+        "turno": 3,
+        "sinistros": 2214,
+        "obitos": 85,
+        "letalidade": 3.8,
+        "risco_medio": 0.3738,
+        "score": 50,
+        "posicao": 7
+      },
+      {
+        "dia_semana": 1,
+        "turno": 0,
+        "sinistros": 378,
+        "obitos": 31,
+        "letalidade": 8.2,
+        "risco_medio": 0.5547,
+        "score": 49,
+        "posicao": 8
+      },
+      {
+        "dia_semana": 1,
+        "turno": 3,
+        "sinistros": 2121,
+        "obitos": 80,
+        "letalidade": 3.8,
+        "risco_medio": 0.3673,
+        "score": 47,
+        "posicao": 9
+      },
+      {
+        "dia_semana": 0,
+        "turno": 0,
+        "sinistros": 678,
+        "obitos": 43,
+        "letalidade": 6.3,
+        "risco_medio": 0.5291,
+        "score": 47,
+        "posicao": 10
+      },
+      {
+        "dia_semana": 6,
+        "turno": 1,
+        "sinistros": 1666,
+        "obitos": 71,
+        "letalidade": 4.3,
+        "risco_medio": 0.3905,
+        "score": 45,
+        "posicao": 11
+      },
+      {
+        "dia_semana": 3,
+        "turno": 0,
+        "sinistros": 473,
+        "obitos": 29,
+        "letalidade": 6.1,
+        "risco_medio": 0.5324,
+        "score": 38,
+        "posicao": 12
+      },
+      {
+        "dia_semana": 3,
+        "turno": 3,
+        "sinistros": 2175,
+        "obitos": 69,
+        "letalidade": 3.2,
+        "risco_medio": 0.3582,
+        "score": 37,
+        "posicao": 13
+      },
+      {
+        "dia_semana": 5,
+        "turno": 1,
+        "sinistros": 2078,
+        "obitos": 64,
+        "letalidade": 3.1,
+        "risco_medio": 0.3399,
+        "score": 33,
+        "posicao": 14
+      },
+      {
+        "dia_semana": 2,
+        "turno": 0,
+        "sinistros": 443,
+        "obitos": 24,
+        "letalidade": 5.4,
+        "risco_medio": 0.5071,
+        "score": 31,
+        "posicao": 15
+      },
+      {
+        "dia_semana": 4,
+        "turno": 2,
+        "sinistros": 3010,
+        "obitos": 67,
+        "letalidade": 2.2,
+        "risco_medio": 0.3204,
+        "score": 30,
+        "posicao": 16
+      },
+      {
+        "dia_semana": 0,
+        "turno": 3,
+        "sinistros": 1987,
+        "obitos": 56,
+        "letalidade": 2.8,
+        "risco_medio": 0.3579,
+        "score": 28,
+        "posicao": 17
+      },
+      {
+        "dia_semana": 4,
+        "turno": 1,
+        "sinistros": 2335,
+        "obitos": 59,
+        "letalidade": 2.5,
+        "risco_medio": 0.3206,
+        "score": 26,
+        "posicao": 18
+      },
+      {
+        "dia_semana": 6,
+        "turno": 2,
+        "sinistros": 2504,
+        "obitos": 58,
+        "letalidade": 2.3,
+        "risco_medio": 0.3383,
+        "score": 26,
+        "posicao": 19
+      },
+      {
+        "dia_semana": 5,
+        "turno": 2,
+        "sinistros": 2935,
+        "obitos": 60,
+        "letalidade": 2.0,
+        "risco_medio": 0.3179,
+        "score": 25,
+        "posicao": 20
+      },
+      {
+        "dia_semana": 0,
+        "turno": 2,
+        "sinistros": 2723,
+        "obitos": 56,
+        "letalidade": 2.1,
+        "risco_medio": 0.309,
+        "score": 22,
+        "posicao": 21
+      },
+      {
+        "dia_semana": 2,
+        "turno": 2,
+        "sinistros": 2642,
+        "obitos": 54,
+        "letalidade": 2.0,
+        "risco_medio": 0.307,
+        "score": 20,
+        "posicao": 22
+      },
+      {
+        "dia_semana": 3,
+        "turno": 2,
+        "sinistros": 2772,
+        "obitos": 53,
+        "letalidade": 1.9,
+        "risco_medio": 0.3017,
+        "score": 19,
+        "posicao": 23
+      },
+      {
+        "dia_semana": 1,
+        "turno": 2,
+        "sinistros": 2644,
+        "obitos": 47,
+        "letalidade": 1.8,
+        "risco_medio": 0.293,
+        "score": 14,
+        "posicao": 24
+      },
+      {
+        "dia_semana": 1,
+        "turno": 1,
+        "sinistros": 2203,
+        "obitos": 38,
+        "letalidade": 1.7,
+        "risco_medio": 0.2998,
+        "score": 9,
+        "posicao": 25
+      },
+      {
+        "dia_semana": 0,
+        "turno": 1,
+        "sinistros": 2228,
+        "obitos": 36,
+        "letalidade": 1.6,
+        "risco_medio": 0.3035,
+        "score": 8,
+        "posicao": 26
+      },
+      {
+        "dia_semana": 3,
+        "turno": 1,
+        "sinistros": 2103,
+        "obitos": 35,
+        "letalidade": 1.7,
+        "risco_medio": 0.3013,
+        "score": 8,
+        "posicao": 27
+      },
+      {
+        "dia_semana": 2,
+        "turno": 1,
+        "sinistros": 2181,
+        "obitos": 33,
+        "letalidade": 1.5,
+        "risco_medio": 0.298,
+        "score": 6,
+        "posicao": 28
+      }
+    ],
+    "perfis": [
+      {
+        "modo_vitima": 2,
+        "faixa_etaria": 4,
+        "pessoas": 85,
+        "obitos": 84,
+        "pct_obitos": 5.3,
+        "letalidade": 98.8,
+        "score": 64,
+        "posicao": 1
+      },
+      {
+        "modo_vitima": 2,
+        "faixa_etaria": 5,
+        "pessoas": 74,
+        "obitos": 74,
+        "pct_obitos": 4.7,
+        "letalidade": 100.0,
+        "score": 62,
+        "posicao": 2
+      },
+      {
+        "modo_vitima": 1,
+        "faixa_etaria": 2,
+        "pessoas": 10826,
+        "obitos": 202,
+        "pct_obitos": 12.8,
+        "letalidade": 1.9,
+        "score": 61,
+        "posicao": 3
+      },
+      {
+        "modo_vitima": 0,
+        "faixa_etaria": 5,
+        "pessoas": 1123,
+        "obitos": 170,
+        "pct_obitos": 10.8,
+        "letalidade": 15.1,
+        "score": 56,
+        "posicao": 4
+      },
+      {
+        "modo_vitima": 1,
+        "faixa_etaria": 1,
+        "pessoas": 9889,
+        "obitos": 176,
+        "pct_obitos": 11.2,
+        "letalidade": 1.8,
+        "score": 53,
+        "posicao": 5
+      },
+      {
+        "modo_vitima": 2,
+        "faixa_etaria": 3,
+        "pessoas": 38,
+        "obitos": 37,
+        "pct_obitos": 2.3,
+        "letalidade": 97.4,
+        "score": 50,
+        "posicao": 6
+      },
+      {
+        "modo_vitima": 2,
+        "faixa_etaria": 2,
+        "pessoas": 35,
+        "obitos": 35,
+        "pct_obitos": 2.2,
+        "letalidade": 100.0,
+        "score": 50,
+        "posicao": 7
+      },
+      {
+        "modo_vitima": 2,
+        "faixa_etaria": 0,
+        "pessoas": 17,
+        "obitos": 17,
+        "pct_obitos": 1.1,
+        "letalidade": 100.0,
+        "score": 45,
+        "posicao": 8
+      },
+      {
+        "modo_vitima": 1,
+        "faixa_etaria": 3,
+        "pessoas": 7213,
+        "obitos": 142,
+        "pct_obitos": 9.0,
+        "letalidade": 2.0,
+        "score": 43,
+        "posicao": 9
+      },
+      {
+        "modo_vitima": 2,
+        "faixa_etaria": 1,
+        "pessoas": 14,
+        "obitos": 13,
+        "pct_obitos": 0.8,
+        "letalidade": 92.9,
+        "score": 41,
+        "posicao": 10
+      },
+      {
+        "modo_vitima": 1,
+        "faixa_etaria": 4,
+        "pessoas": 4859,
+        "obitos": 131,
+        "pct_obitos": 8.3,
+        "letalidade": 2.7,
+        "score": 40,
+        "posicao": 11
+      },
+      {
+        "modo_vitima": 0,
+        "faixa_etaria": 4,
+        "pessoas": 1010,
+        "obitos": 94,
+        "pct_obitos": 6.0,
+        "letalidade": 9.3,
+        "score": 31,
+        "posicao": 12
+      },
+      {
+        "modo_vitima": 0,
+        "faixa_etaria": 3,
+        "pessoas": 806,
+        "obitos": 55,
+        "pct_obitos": 3.5,
+        "letalidade": 6.8,
+        "score": 19,
+        "posicao": 13
+      },
+      {
+        "modo_vitima": 3,
+        "faixa_etaria": 5,
+        "pessoas": 4871,
+        "obitos": 42,
+        "pct_obitos": 2.7,
+        "letalidade": 0.9,
+        "score": 13,
+        "posicao": 14
+      },
+      {
+        "modo_vitima": 1,
+        "faixa_etaria": 5,
+        "pessoas": 812,
+        "obitos": 37,
+        "pct_obitos": 2.3,
+        "letalidade": 4.6,
+        "score": 13,
+        "posicao": 15
+      },
+      {
+        "modo_vitima": 0,
+        "faixa_etaria": 2,
+        "pessoas": 667,
+        "obitos": 34,
+        "pct_obitos": 2.2,
+        "letalidade": 5.1,
+        "score": 12,
+        "posicao": 16
+      },
+      {
+        "modo_vitima": 3,
+        "faixa_etaria": 3,
+        "pessoas": 7930,
+        "obitos": 38,
+        "pct_obitos": 2.4,
+        "letalidade": 0.5,
+        "score": 11,
+        "posicao": 17
+      },
+      {
+        "modo_vitima": 3,
+        "faixa_etaria": 2,
+        "pessoas": 7023,
+        "obitos": 37,
+        "pct_obitos": 2.3,
+        "letalidade": 0.5,
+        "score": 11,
+        "posicao": 18
+      },
+      {
+        "modo_vitima": 3,
+        "faixa_etaria": 4,
+        "pessoas": 8093,
+        "obitos": 33,
+        "pct_obitos": 2.1,
+        "letalidade": 0.4,
+        "score": 10,
+        "posicao": 19
+      },
+      {
+        "modo_vitima": 3,
+        "faixa_etaria": 1,
+        "pessoas": 3143,
+        "obitos": 24,
+        "pct_obitos": 1.5,
+        "letalidade": 0.8,
+        "score": 7,
+        "posicao": 20
+      },
+      {
+        "modo_vitima": 5,
+        "faixa_etaria": 3,
+        "pessoas": 676,
+        "obitos": 14,
+        "pct_obitos": 0.9,
+        "letalidade": 2.1,
+        "score": 5,
+        "posicao": 21
+      },
+      {
+        "modo_vitima": 5,
+        "faixa_etaria": 4,
+        "pessoas": 758,
+        "obitos": 14,
+        "pct_obitos": 0.9,
+        "letalidade": 1.8,
+        "score": 5,
+        "posicao": 22
+      },
+      {
+        "modo_vitima": 0,
+        "faixa_etaria": 0,
+        "pessoas": 526,
+        "obitos": 14,
+        "pct_obitos": 0.9,
+        "letalidade": 2.7,
+        "score": 5,
+        "posicao": 23
+      },
+      {
+        "modo_vitima": 0,
+        "faixa_etaria": 1,
+        "pessoas": 491,
+        "obitos": 13,
+        "pct_obitos": 0.8,
+        "letalidade": 2.6,
+        "score": 5,
+        "posicao": 24
+      },
+      {
+        "modo_vitima": 5,
+        "faixa_etaria": 0,
+        "pessoas": 8,
+        "obitos": 1,
+        "pct_obitos": 0.1,
+        "letalidade": 12.5,
+        "score": 5,
+        "posicao": 25
+      },
+      {
+        "modo_vitima": 3,
+        "faixa_etaria": 0,
+        "pessoas": 527,
+        "obitos": 12,
+        "pct_obitos": 0.8,
+        "letalidade": 2.3,
+        "score": 4,
+        "posicao": 26
+      },
+      {
+        "modo_vitima": 1,
+        "faixa_etaria": 0,
+        "pessoas": 576,
+        "obitos": 12,
+        "pct_obitos": 0.8,
+        "letalidade": 2.1,
+        "score": 4,
+        "posicao": 27
+      },
+      {
+        "modo_vitima": 5,
+        "faixa_etaria": 5,
+        "pessoas": 186,
+        "obitos": 9,
+        "pct_obitos": 0.6,
+        "letalidade": 4.8,
+        "score": 4,
+        "posicao": 28
+      },
+      {
+        "modo_vitima": 5,
+        "faixa_etaria": 2,
+        "pessoas": 357,
+        "obitos": 8,
+        "pct_obitos": 0.5,
+        "letalidade": 2.2,
+        "score": 3,
+        "posicao": 29
+      },
+      {
+        "modo_vitima": 6,
+        "faixa_etaria": 5,
+        "pessoas": 180,
+        "obitos": 2,
+        "pct_obitos": 0.1,
+        "letalidade": 1.1,
+        "score": 1,
+        "posicao": 30
+      },
+      {
+        "modo_vitima": 4,
+        "faixa_etaria": 3,
+        "pessoas": 566,
+        "obitos": 1,
+        "pct_obitos": 0.1,
+        "letalidade": 0.2,
+        "score": 0,
+        "posicao": 31
+      },
+      {
+        "modo_vitima": 4,
+        "faixa_etaria": 5,
+        "pessoas": 174,
+        "obitos": 1,
+        "pct_obitos": 0.1,
+        "letalidade": 0.6,
+        "score": 0,
+        "posicao": 32
+      },
+      {
+        "modo_vitima": 6,
+        "faixa_etaria": 4,
+        "pessoas": 318,
+        "obitos": 1,
+        "pct_obitos": 0.1,
+        "letalidade": 0.3,
+        "score": 0,
+        "posicao": 33
+      }
+    ],
+    "descricao_score": "Score de 0 a 100 (100 = maior prioridade). Municípios e períodos: 0,5 × óbitos + 0,3 × letalidade + 0,2 × risco médio previsto pelo modelo, cada termo normalizado por min-max. Perfis de vítima: 0,6 × óbitos + 0,4 × letalidade (óbitos por 100 pessoas envolvidas), pois o modelo é por sinistro. Período 2019–2025, notificações incluídas."
+  },
+  "limitacoes": [
+    "Base do modelo: 43.908 sinistros de 2019 a 2026 (1.746 fatais).",
+    "Removidos da base: 1.046 registros anteriores a 2019 (só havia fatais), 16.644 notificações (quase sem dados de vítimas) e 838 sinistros com turno, tipo de via ou tipo de sinistro \"Não informado\" (194 deles fatais), porque essas categorias refletem o jeito de registrar e não o risco.",
+    "A administração da via (prefeitura, concessionária, DER…) não entra no modelo: o \"Não informado\" dela é quase todo fatal. Ela aparece só nos indicadores descritivos.",
+    "Os contadores qtd_veic_outros e qtd_veic_nao_disponivel não entram no modelo, para não capturar a qualidade do registro.",
+    "O modelo foi treinado com pesos balanceados entre fatais e não fatais: o \"risco\" previsto serve para ordenar, não é a probabilidade real de morte.",
+    "SHAP calculado numa amostra aleatória de 2.000 sinistros.",
+    "Associação não é causa: o modelo mostra em que circunstâncias os sinistros fatais são mais frequentes, não por que eles acontecem.",
+    "Faltam variáveis importantes que o Infosiga não traz: velocidade, iluminação, fiscalização, uso de capacete/cinto e volume de tráfego.",
+    "2026 está incompleto e entra na base do modelo; os rankings usam 2019–2025."
+  ],
+  "gerado_em": "2026-12-11T02:04:34"
+}
