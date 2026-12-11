@@ -56,12 +56,47 @@ Colunas usadas de `pessoas_rmbs.csv`:
 
 ---
 
-## 2. Arquitetura e fluxo
+## 2. Arquitetura, fluxo e caminhos dos dados
 
 ```
 data/rmbs/*.csv ──BACK──► data/processed/rmbs_*.parquet ──BACK──► web/data/data.js ──FRONT──► web/index.html
                                                                  (window.INFOSIGA_DATA)
 ```
+
+### 2.1 Caminhos no disco (relativos à raiz do repositório)
+
+| caminho | quem escreve | quem lê | no git? | conteúdo |
+|---|---|---|---|---|
+| `data/raw/*.csv` | ninguém | ninguém (só auditoria) | não | CSVs originais do estado inteiro, latin-1. Junction para `C:\Users\Dan\emdash\repositories\infosiga-dash-demo\data\raw\` |
+| `data/rmbs/sinistros_rmbs.csv` | ninguém (somente leitura) | BACK `02_integracao.py` | sim | 62.436 sinistros RMBS, UTF-8 |
+| `data/rmbs/pessoas_rmbs.csv` | ninguém (somente leitura) | BACK `02_integracao.py` | sim | 96.829 pessoas |
+| `data/rmbs/veiculos_rmbs.csv` | ninguém (somente leitura) | BACK `02_integracao.py` | sim | 81.417 veículos |
+| `docs/DADOS.md` | orquestrador | os dois | sim | dicionário de colunas e totais por ano |
+| `data/processed/rmbs_sinistros.parquet` | BACK `02` | BACK `03`, `04` | não | 1 linha por sinistro, com os campos de §3.3 já decodificados (texto) |
+| `data/processed/rmbs_pessoas.parquet` | BACK `02` | BACK `03`, `04` | não | 1 linha por pessoa, com `modo_vitima` e `faixa_etaria` |
+| `data/processed/rmbs_veiculos.parquet` | BACK `02` | BACK `04` (opcional) | não | 1 linha por veículo |
+| `reports/qualidade_dados.md` | BACK `01` | humano | sim | relatório de qualidade |
+| `reports/fichas_indicadores.md` | BACK `03` | humano | sim | definição de cada indicador e insight (§4 e §4.1) |
+| `web/data/meta.json` | BACK `03` | inspeção | sim | §3.1 + §3.2 |
+| `web/data/sinistros.json` | BACK `03` | inspeção | sim | §3.3 |
+| `web/data/vitimas.json` | BACK `03` | inspeção | sim | §3.4 |
+| `web/data/modelo.json` | BACK `04` | inspeção | sim | §3.5 |
+| `web/data/data.js` | BACK `05_exportar_web.py` | **FRONT** (único arquivo de dados que o FRONT lê) | sim | `window.INFOSIGA_DATA = {meta, sinistros, vitimas, modelo}` |
+| `web/data/data.mock.js` | FRONT | FRONT | sim | mesmo formato, dados fictícios, `meta.mock = true` |
+| `web/index.html`, `web/style.css`, `web/app.js`, `web/js/*.js` | FRONT | navegador | sim | interface |
+| `web/vendor/` | FRONT | navegador | sim | Chart.js, Leaflet, Leaflet.heat (cópias locais) |
+
+### 2.2 Caminhos no navegador (`window.INFOSIGA_DATA`)
+
+| caminho JS | o que é |
+|---|---|
+| `INFOSIGA_DATA.meta.dicionarios.<campo>[idx].rotulo` | texto de uma categoria (use `decodificar(campo, idx)`) |
+| `INFOSIGA_DATA.meta.checagens.por_ano` | totais de referência por ano |
+| `INFOSIGA_DATA.meta.checagens.insights` | valores de referência dos insights (§4.1) |
+| `INFOSIGA_DATA.sinistros.n` | nº de linhas da tabela de sinistros |
+| `INFOSIGA_DATA.sinistros.colunas.<campo>[i]` | valor do campo na linha `i` (campos em §3.3) |
+| `INFOSIGA_DATA.vitimas.colunas.<campo>[i]` | idem para vítimas agregadas (§3.4); somar `colunas.n` |
+| `INFOSIGA_DATA.modelo.*` | resultados do modelo e rankings (§3.5) |
 
 - O FRONT carrega **apenas** `web/data/data.js` via `<script>`. **Sem `fetch`**, para funcionar com `file://`.
 - Enquanto o BACK não entrega, o FRONT usa `web/data/data.mock.js`, que segue o mesmo contrato com dados fictícios.
@@ -104,7 +139,8 @@ O BACK também grava cada parte como JSON separado (`web/data/meta.json`, `sinis
   "bbox": { "lat_min": -24.4, "lat_max": -23.7, "lon_min": -47.2, "lon_max": -45.9 },
   "dicionarios": { ... },        // §3.2
   "checagens": {                 // totais de referência para autoteste do FRONT
-    "por_ano": [ { "ano": 2025, "sinistros": 9068, "obitos": 0, "sinistros_fatais": 274 } ]
+    "por_ano": [ { "ano": 2025, "sinistros": 9068, "obitos": 285, "sinistros_fatais": 274 } ],
+    "insights": [ { "id": "I01", "valor": 40.0 } ]   // um item por insight da §4.1, calculado pelo BACK com os filtros padrão
   },
   "qualidade": { "pct_coord_validas": 0.0, "n_sem_hora": 158, "n_sem_coord": 0 },
   "notas": [ "Não fatais só a partir de 2019.", "2026 vai até outubro." ]
@@ -127,6 +163,7 @@ Cada entrada é `{ "codigo": "<valor da fonte>", "rotulo": "<texto da interface>
 | `sexo` | MASCULINO→Masculino, FEMININO→Feminino, NAO DISPONIVEL→Não informado |
 | `faixa_etaria` | 0-17→0–17, 18-24→18–24, 25-34→25–34, 35-44→35–44, 45-59→45–59, 60+→60 ou mais, NAO DISPONIVEL→Não informado |
 | `dia_semana` | SEG→Seg, TER→Ter, QUA→Qua, QUI→Qui, SEX→Sex, SAB→Sáb, DOM→Dom |
+| `administracao` | PREFEITURA→Prefeitura, CONCESSIONÁRIA→Concessionária, DER→DER, DNIT→DNIT, ARTESP→ARTESP, NAO DISPONIVEL→Não informado (vazio na fonte → NAO DISPONIVEL; atenção: `CONCESSIONÁRIA` vem **com acento** na fonte) |
 
 `municipio` também tem `"cod_ibge"` (3506359, 3513504, 3518701, 3522109, 3531100, 3537602, 3541000, 3548500, 3551009, na ordem acima) e `"populacao"` (Censo IBGE 2022 com a fonte citada em `meta.notas`, ou `null` se o BACK não tiver o dado com segurança).
 
@@ -144,6 +181,8 @@ Cada entrada é `{ "codigo": "<valor da fonte>", "rotulo": "<texto da interface>
 | `tipo_via` | idx | dicionário `tipo_via` |
 | `tipo_sinistro` | idx | de `tp_sinistro_primario` |
 | `tipo_registro` | idx | dicionário `tipo_registro` |
+| `administracao` | idx | `administracao` (quem administra a via) |
+| `info_incompleta` | 0/1 | 1 se `turno`, `tipo_via` ou `tipo_sinistro` = NAO DISPONIVEL (ver §4, regra de categorias "Não informado") |
 | `fatal` | 0/1 | 1 se `qtd_gravidade_fatal > 0` ou `tipo_registro == SINISTRO FATAL` |
 | `n_obitos` | int | `qtd_gravidade_fatal` (vazio = 0) |
 | `n_graves` | int | `qtd_gravidade_grave` (vazio = 0) |
@@ -238,6 +277,39 @@ Granularidade: `ano × municipio × tipo_via × gravidade × modo_vitima × sexo
 
 O BACK escreve estas mesmas definições em `reports/fichas_indicadores.md` e preenche `meta.checagens`. O FRONT, ao abrir com `?debug=1`, compara seus totais por ano com `meta.checagens.por_ano` e mostra o resultado no console.
 
+**Regras de cálculo que valem para todas as taxas:**
+
+1. **Categorias "Não informado" ficam fora das taxas.** Nos registros fatais, `turno`, `tipo_via` e `administracao` vêm "NAO DISPONIVEL" com muito mais frequência. Por isso essas categorias têm letalidade perto de 100%, um artefato do registro e não um risco real. Em gráficos de **contagem**, mostre "Não informado" como barra cinza. Em gráficos de **taxa** (letalidade, % fatais), omita essa categoria e escreva "N registros sem informação foram excluídos".
+2. **Notificações:** o filtro global `incluir_notificacoes` (padrão `true`) remove as linhas com `tipo_registro = NOTIFICACAO`. Isso muda os denominadores: a letalidade 2019–2025 vai de 3,17 (com notificações) para 4,37 (sem). Ao lado da letalidade, mostre a base usada.
+3. **Período padrão dos insights: 2019–2025** (anos completos com não fatais). Os valores de referência da §4.1 usam esse período, toda a RMBS e notificações incluídas.
+4. Para comparar categorias, o principal é a **letalidade** (óbitos/100 sinistros). Contagens absolutas servem para mostrar volume.
+
+### 4.1 Catálogo de insights (o que a demo mostra)
+
+Os valores de referência foram calculados em `data/rmbs/` (RMBS, 2019–2025). O BACK recalcula e grava em `meta.checagens.insights`. O FRONT recalcula com os filtros do usuário e, com `?debug=1`, compara os valores dos filtros padrão.
+
+| id | aba / elemento | pergunta | cálculo (caminho dos dados) | visual | referência 2019–2025 | cuidado ao apresentar |
+|---|---|---|---|---|---|---|
+| I01 | Panorama `#graf-modo-vitima` + `#destaques` | Quem morre no trânsito? | `vitimas`: `sum(n)` com `gravidade=FATAL`, por `modo_vitima`, ÷ total de óbitos | barras horizontais ordenadas | **Motociclistas 40,0%** (711 de 1.776) | — |
+| I02 | Panorama `#graf-modo-vitima` + `#destaques` | Pedestres | idem, `modo_vitima=PEDESTRE` | mesma barra | **Pedestres 27,0%** (479) | — |
+| I03 | Panorama `#graf-modo-vitima` + `#destaques` | Ciclistas | idem, `modo_vitima=BICICLETA` | mesma barra | **Ciclistas 16,7%** (296), **mais que ocupantes de automóvel (11,3%)** | característica forte da Baixada: vale destacar |
+| I04 | Panorama `#graf-faixa-etaria` | Idosos a pé | `vitimas`: FATAL, `modo_vitima=PEDESTRE`, `faixa_etaria=60+` ÷ FATAL pedestre | barras empilhadas modo × faixa | **35,5% dos pedestres mortos têm 60+** (170 de 479) | 99 pedestres mortos sem idade |
+| I05 | Panorama `#graf-sexo` | Sexo | `vitimas`: FATAL por `sexo` | barra única 100% | **Homens 83,0%** | — |
+| I06 | Panorama `#graf-tipo-via` + `#destaques` | Rodovia × cidade | `sinistros`: letalidade por `tipo_via` | 2 barras + texto "N× mais letal" | **Rodovia 8,1 × urbana 1,8 óbitos/100 sinistros (4,4×).** Rodovias têm 17,5% dos sinistros e **45% dos óbitos** | excluir "Não informado" (regra 1) |
+| I07 | Panorama `#graf-evolucao-anual` | Tendência | `sinistros`: `sum(n_obitos)` por `ano`, 2015–2026; `vitimas`: série extra só de motociclistas | linha com 2 séries | Óbitos 225 (2021) → 284 (2024). **Óbitos de motociclistas: 76 (2021) → 134 (2024), +76%** | 2026 incompleto: linha tracejada ou nota |
+| I08 | Panorama `#graf-obitos-municipio` | Onde morrem mais (volume) | `sinistros`: `sum(n_obitos)` por `municipio` | barras ordenadas | **Praia Grande e São Vicente: 300 óbitos cada**; Santos 272 | volume depende da população: mostrar `obitos_100mil` se houver |
+| I09 | Panorama `#graf-letalidade-municipio` | Onde é mais letal | `sinistros`: letalidade por `municipio` | barras ordenadas | **Itanhaém 6,6** (maior), Peruíbe 5,7; **Santos 1,9** (menor) | municípios do litoral sul têm mais trechos de rodovia |
+| I10 | Mapa `#graf-hora-dia` | Quando os fatais acontecem | `sinistros` com `fatal=1`: `sum(n_obitos)` por `dia_semana` × `hora` | heatmap 7 × 24 | picos em **sábado 18–19h, sábado 5h, domingo 19–20h** | — |
+| I11 | Mapa `#graf-letalidade-turno` | Madrugada | `sinistros`: letalidade por `turno` | barras | **Madrugada 7,1** × tarde 2,1 (3,4×) | excluir turno "Não informado" |
+| I12 | Mapa `#graf-via-turno` + `#destaques-mapa` | Combinação mais perigosa | `sinistros`: letalidade por `tipo_via` × `turno` | matriz 2 × 4 colorida | **Rodovia + madrugada: 15,3 óbitos/100 sinistros**; urbana à tarde: 1,4 | — |
+| I13 | Mapa `#graf-letalidade-diatipo` | Fim de semana | `sinistros`: letalidade com `dia_semana` em {5,6} × {0..4} | 2 barras | **Fim de semana 3,8 × dias úteis 2,9** | — |
+| I14 | Mapa `#graf-sazonalidade` | Temporada de verão | `sinistros`: `sum(n_obitos)` e letalidade por `mes`; comparação `verao=1` × `verao=0` | barras por mês + 2 cards | **Dezembro tem mais óbitos (204, contra média de 143 nos outros meses)**, mas a **letalidade no verão (3,1) não é maior que no resto do ano (3,2)** | dizer com honestidade: o verão aumenta o volume em dezembro, não a gravidade |
+| I15 | Mapa `#graf-letalidade-tipo` | Tipo de sinistro e envolvidos | `sinistros`: letalidade por `tipo_sinistro` e por `env_pedestre`, `env_bicicleta`, `env_pesado`, `env_moto` | barras | **Atropelamento 9,9**, com veículo pesado 10,0, com bicicleta 9,1; colisão 2,6. Com moto: 3,1 (= média) | moto concentra óbitos pelo **volume** (I01), não por letalidade maior por sinistro |
+| I16 | Panorama `#graf-administracao` | Quem administra a via | `sinistros`: `sum(n_obitos)` e letalidade por `administracao` | barras | **Vias de concessionária: 8% dos sinistros e 43% dos óbitos** (764), letalidade 17,0 | administração "Não informado" tem 139 óbitos: excluir da taxa (regra 1). Tratar como hipótese a investigar, não conclusão |
+| I17 | Mapa `#mapa` + `#mapa-contagem` | Onde se concentram | `sinistros`: pontos `lat`/`lon` não nulos, peso = 1 (ou `n_obitos` se `so_fatais`) | mapa de calor | — | **2025: 41% sem coordenada**. Mostrar sempre "N no mapa · M sem coordenada" |
+
+**`#destaques` (Panorama) e `#destaques-mapa` (Mapa):** caixas com 3–4 frases geradas pelo FRONT a partir dos valores **filtrados** de I01, I03, I06 (Panorama) e I10, I12 (Mapa). Modelo de frase: `"Motociclistas são {pct}% dos óbitos{sufixo_filtro}."`, em que `sufixo_filtro` é, por exemplo, `" em Santos, 2024"`. Se a base filtrada tiver menos de 30 óbitos, troque a frase por "Poucos casos neste filtro para afirmar um padrão."
+
 ---
 
 ## 5. Interface: filtros, estado e nomes (FRONT)
@@ -248,45 +320,67 @@ O BACK escreve estas mesmas definições em `reports/fichas_indicadores.md` e pr
 const estado = {
   aba: "panorama",            // "panorama" | "mapa" | "priorizacao" | "sobre"
   filtros: {
-    municipio: null,          // null = todos | idx do dicionário municipio
-    ano: null,                // null = intervalo padrão | int
-    ano_inicio: 2019,         // usado quando ano == null
-    ano_fim: 2026,
-    turno: null,              // só aba mapa | idx
-    mes: null,                // só aba mapa | 1–12
-    temporada: "todas",       // só aba mapa | "todas" | "verao" | "resto"
-    so_fatais: false          // só aba mapa
+    // globais (cabeçalho)
+    municipio: null,              // null = todos | idx do dicionário municipio
+    ano: null,                    // null = intervalo | int
+    ano_inicio: 2019,             // usado quando ano == null
+    ano_fim: 2025,                // padrão 2019–2025 (anos completos); opção do select inclui 2026
+    incluir_notificacoes: true,   // false = remove tipo_registro NOTIFICACAO
+    // Panorama
+    gravidade_vitima: "fatal",    // "fatal" | "fatal_grave": base dos gráficos de vítimas
+    // Mapa
+    turno: null,                  // idx
+    mes: null,                    // 1–12
+    temporada: "todas",           // "todas" | "verao" | "resto"
+    tipo_dia: "todos",            // "todos" | "util" (dia_semana 0–4) | "fds" (5–6)
+    tipo_via: null,               // idx
+    tipo_sinistro: null,          // idx
+    envolvido: "todos",           // "todos" | "moto" | "pedestre" | "bicicleta" | "pesado" → env_*
+    so_fatais: false
   }
 };
 ```
+
+Valores padrão = `ESTADO_PADRAO`, uma constante. O botão `#f-limpar` volta para ela.
 
 - Qualquer mudança de filtro chama `aplicarFiltros()` e depois `renderizar(estado.aba)`.
 - O estado vai para a URL (`?municipio=7&ano=2025&aba=mapa`), para poder abrir a demo direto num cenário pronto.
 
 ### 5.2 Escopo de cada filtro
 
-| filtro | id do elemento | Panorama | Mapa | Priorização |
-|---|---|---|---|---|
-| Município | `#f-municipio` | ✔ | ✔ | só destaca a linha no ranking |
-| Ano | `#f-ano` (opções: "2019–2026 (todos)", "2015–2026 (só óbitos)", 2015…2026) | ✔ | ✔ | — (fixo 2019–2025) |
-| Turno | `#f-turno` | — | ✔ | — |
-| Mês | `#f-mes` | — | ✔ | — |
-| Temporada | `#f-temporada` (Todas / Verão / Resto do ano) | — | ✔ | — |
-| Só fatais | `#f-so-fatais` (toggle) | — | ✔ | — |
+| filtro | id do elemento | campo usado | Panorama | Mapa | Priorização |
+|---|---|---|---|---|---|
+| Município | `#f-municipio` (Todos + 9) | `sinistros.municipio`, `vitimas.municipio` | ✔ | ✔ | só destaca a linha no ranking |
+| Ano | `#f-ano` (opções: "2019–2025 (anos completos)", "2019–2026 (até out/2026)", "2015–2026 (só óbitos)", 2015…2026) | `ano` | ✔ | ✔ | — (fixo 2019–2025) |
+| Incluir notificações | `#f-notificacoes` (toggle) | `sinistros.tipo_registro` | ✔ | ✔ | — |
+| Base das vítimas | `#f-gravidade-vitima` (Óbitos / Óbitos + feridos graves) | `vitimas.gravidade` | ✔ (gráficos de vítimas) | — | — |
+| Turno | `#f-turno` | `sinistros.turno` | — | ✔ | — |
+| Mês | `#f-mes` | `sinistros.mes` | — | ✔ | — |
+| Temporada | `#f-temporada` (Todas / Verão / Resto do ano) | `sinistros.verao` | — | ✔ | — |
+| Dia | `#f-tipo-dia` (Todos / Dias úteis / Fim de semana) | `sinistros.dia_semana` | — | ✔ | — |
+| Tipo de via | `#f-tipo-via` (Todas / Urbana / Rodovia) | `sinistros.tipo_via` | — | ✔ | — |
+| Tipo de sinistro | `#f-tipo-sinistro` | `sinistros.tipo_sinistro` | — | ✔ | — |
+| Envolvido | `#f-envolvido` (Todos / Moto / Pedestre / Bicicleta / Ônibus ou caminhão) | `sinistros.env_*` | — | ✔ | — |
+| Só fatais | `#f-so-fatais` (toggle) | `sinistros.fatal` | — | ✔ | — |
+| Limpar | `#f-limpar` | — | ✔ | ✔ | — |
 
-Os filtros globais ficam no cabeçalho e os da aba Mapa ficam dentro da aba. Se o ano escolhido for < 2019, mostrar o aviso `#aviso-pre-2019`: "Antes de 2019 o Infosiga registra apenas sinistros fatais."
+- Os filtros globais ficam no cabeçalho e os da aba Mapa ficam num painel lateral dentro da aba.
+- `vitimas` não tem turno, mês, dia nem envolvidos. Por isso os filtros do Mapa **não** se aplicam aos gráficos de vítimas, e esses gráficos ficam só no Panorama.
+- Se o ano escolhido for < 2019, mostrar o aviso `#aviso-pre-2019`: "Antes de 2019 o Infosiga registra apenas sinistros fatais."
+- Se o filtro incluir 2025, mostrar em `#mapa-contagem`: "Em 2025, 41% dos sinistros não têm coordenada: o mapa mostra só parte deles."
+- Filtros que zeram o resultado: mostrar "Nenhum sinistro com estes filtros", nunca um gráfico vazio sem explicação.
 
 ### 5.3 IDs dos elementos (fixos, para o README e os prints)
 
 - Abas: `#aba-panorama`, `#aba-mapa`, `#aba-priorizacao`, `#aba-sobre`. Botões: `[data-aba="panorama"]`, etc.
-- **Panorama:** cards `#card-sinistros`, `#card-obitos`, `#card-pct-fatais`, `#card-letalidade`; gráficos `#graf-evolucao-anual`, `#graf-obitos-municipio`, `#graf-modo-vitima`, `#graf-faixa-etaria`, `#graf-sexo`, `#graf-tipo-via`.
-- **Mapa:** `#mapa` (Leaflet + Leaflet.heat), `#graf-hora-dia` (heatmap 7 × 24), `#mapa-contagem` ("N sinistros no mapa · M sem coordenada").
+- **Panorama:** cards `#card-sinistros`, `#card-obitos`, `#card-pct-fatais`, `#card-letalidade`; caixa `#destaques`; gráficos `#graf-evolucao-anual` (I07), `#graf-obitos-municipio` (I08), `#graf-letalidade-municipio` (I09), `#graf-modo-vitima` (I01–I03), `#graf-faixa-etaria` (I04), `#graf-sexo` (I05), `#graf-tipo-via` (I06), `#graf-administracao` (I16).
+- **Mapa:** `#mapa` (Leaflet + Leaflet.heat, I17), `#mapa-contagem` ("N sinistros no mapa · M sem coordenada"), caixa `#destaques-mapa`; gráficos `#graf-hora-dia` (heatmap 7 × 24, I10), `#graf-letalidade-turno` (I11), `#graf-via-turno` (I12), `#graf-letalidade-diatipo` (I13), `#graf-sazonalidade` (I14), `#graf-letalidade-tipo` (I15).
 - **Priorização:** `#graf-importancia`, `#lista-fatores` (explicações em linguagem simples a partir de `shap_categorias`), `#tabela-metricas`, `#matriz-confusao`, `#ranking-municipios`, `#ranking-periodos`, `#ranking-perfis`, `#nota-metodo` (mostra `metodo_ranking` e `limitacoes`).
 - **Sobre:** fonte, cobertura, `meta.notas`, `meta.qualidade`, metodologia resumida.
 
 ### 5.4 Funções principais (nomes fixos)
 
-`carregarDados()`, `decodificar(campo, idx)` (devolve o rótulo), `aplicarFiltros()` (devolve `{S, V}`), `calcularIndicadores(S, V)` (devolve um objeto com as chaves da §4), `renderPanorama()`, `renderMapa()`, `renderPriorizacao()`, `renderSobre()`, `autoteste()`.
+`carregarDados()`, `decodificar(campo, idx)` (devolve o rótulo), `aplicarFiltros()` (devolve `{S, V}` como listas de índices de linha), `calcularIndicadores(S, V)` (devolve um objeto com as chaves da §4), `letalidadePor(S, campo)` (devolve `[{idx, sinistros, obitos, letalidade}]`, já sem "Não informado"), `calcularInsights(S, V)` (devolve `{I01: valor, …}` da §4.1), `gerarDestaques(insights, filtros)`, `renderPanorama()`, `renderMapa()`, `renderPriorizacao()`, `renderSobre()`, `autoteste()`.
 
 ### 5.5 Bibliotecas e visual
 
@@ -320,6 +414,12 @@ Os dois começam juntos. O FRONT **nunca espera** o BACK porque usa o mock.
 - Ler `data/rmbs/*.csv` com `pd.read_csv(path, sep=";", dtype=str, keep_default_na=False)` (UTF-8, já recortado) e converter os tipos depois. Não usar `data/raw/`.
 - Os scripts são idempotentes e cada um lê só a saída do anterior.
 - Modelo (B4): período 2019+, alvo `fatal`. As variáveis **não podem vazar o desfecho**: proibido usar `n_obitos`, `n_graves`, `tipo_registro` ou `qtd_gravidade_*`. Permitido: `hora`/`turno`, `dia_semana`, `mes`, `verao`, `tipo_via`, `municipio`, `tipo_sinistro`, `env_*`, `qtd_*` de veículos. `class_weight="balanced"`. **Não reportar acurácia como métrica principal.**
+- **Vazamento por "Não informado" (obrigatório tratar):** nos dados, `turno`/`tipo_via`/`administracao` = NAO DISPONIVEL é quase sempre fatal, e `tipo_sinistro` = NAO DISPONIVEL nunca é fatal (3.057 sinistros, 0 óbitos). Um modelo com essas categorias "acerta" pelo jeito de registrar, não pelo risco. Regras:
+  1. treinar só com `tipo_registro` em {SINISTRO FATAL, SINISTRO NAO FATAL} (sem NOTIFICACAO) e com `info_incompleta == 0`;
+  2. não usar `administracao` como variável, porque o "Não informado" dela é quase todo fatal (pode entrar nos rankings descritivos);
+  3. escrever em `modelo.limitacoes` quantas linhas foram removidas por cada regra.
+- Os valores da §4.1 servem de prova: se `shap_categorias` contradisser fortemente um insight descritivo (ex.: rodovia **reduzindo** o risco), investigue antes de publicar.
+- `03_indicadores.py` calcula **todos** os insights da §4.1 com os filtros padrão, grava em `meta.checagens.insights` e lista em `reports/fichas_indicadores.md` o valor encontrado ao lado da referência. Diferença maior que 0,5 ponto precisa de explicação.
 - Plano B: se o ROC-AUC médio do melhor modelo for < 0,65, usar `status="fraco"` e `metodo_ranking="indicadores"`, mantendo as métricas para transparência.
 - `data.js` sem espaços (`json.dumps(..., separators=(",", ":"), ensure_ascii=False)`), alvo < 5 MB, UTF-8.
 
@@ -335,7 +435,8 @@ Os dois começam juntos. O FRONT **nunca espera** o BACK porque usa o mock.
 ## 8. Definição de pronto (os dois)
 
 - [ ] `web/index.html` abre via `file://` com dados reais, sem erro no console.
-- [ ] `?debug=1`: o autoteste bate com `meta.checagens` em todos os anos.
+- [ ] `?debug=1`: o autoteste bate com `meta.checagens` em todos os anos e em todos os insights I01–I16.
+- [ ] Todo elemento listado em §5.3 existe na página e mostra dado (ou uma mensagem explicando a ausência).
 - [ ] Os cards de 2025 (RMBS inteira) batem com `reports/qualidade_dados.md`.
 - [ ] A faixa de "DADOS FICTÍCIOS" **não** aparece com dados reais.
 - [ ] As limitações aparecem na interface: não fatais só desde 2019, 2026 incompleto, 41% dos sinistros de 2025 sem coordenada (aviso em `#mapa-contagem`), NOTIFICACAO sem dados de vítima.
