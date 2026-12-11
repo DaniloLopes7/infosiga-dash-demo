@@ -142,7 +142,7 @@ O BACK também grava cada parte como JSON separado (`web/data/meta.json`, `sinis
   "dicionarios": { ... },        // §3.2
   "checagens": {                 // totais de referência para autoteste do FRONT
     "por_ano": [ { "ano": 2025, "sinistros": 9068, "obitos": 285, "sinistros_fatais": 274 } ],
-    "insights": [ { "id": "I01", "valor": 40.0 } ]   // um item por insight da §4.1, calculado pelo BACK com os filtros padrão
+    "insights": [ { "id": "I01", "valor": 40.0 } ]   // um item por insight da §4.1; qual número vai em "valor": §4.2
   },
   "qualidade": { "pct_coord_validas": 0.0, "n_sem_hora": 158, "n_sem_coord": 0 },
   "notas": [ "Não fatais só a partir de 2019.", "2026 vai até outubro." ]
@@ -312,6 +312,10 @@ Os valores de referência foram calculados em `data/rmbs/` (RMBS, 2019–2025). 
 | I16 | Panorama `#graf-administracao` | Quem administra a via | `sinistros`: `sum(n_obitos)` e letalidade por `administracao` | barras | **Vias de concessionária: 8% dos sinistros e 43% dos óbitos** (764), letalidade 17,0 | administração "Não informado" tem 139 óbitos: excluir da taxa (regra 1). Tratar como hipótese a investigar, não conclusão |
 | I17 | Mapa `#mapa` + `#mapa-contagem` | Onde se concentram | `sinistros`: pontos `lat`/`lon` não nulos, peso = 1 (ou `n_obitos` se `so_fatais`) | mapa de calor | — | **2025: 41% sem coordenada**. Mostrar sempre "N no mapa · M sem coordenada" |
 
+### 4.2 `meta.checagens.insights`: qual número vai em `valor`
+
+Definição única: **§9.3** (escrita pelo BACK e já implementada no `data.js`). O autoteste do FRONT (`?debug=1`) compara exatamente esses números, com tolerância de 0,5. Percentuais vão de 0 a 100.
+
 **`#destaques` (Panorama) e `#destaques-mapa` (Mapa):** caixas com 3–4 frases geradas pelo FRONT a partir dos valores **filtrados** de I01, I03, I06 (Panorama) e I10, I12 (Mapa). Modelo de frase: `"Motociclistas são {pct}% dos óbitos{sufixo_filtro}."`, em que `sufixo_filtro` é, por exemplo, `" em Santos, 2024"`. Se a base filtrada tiver menos de 30 óbitos, troque a frase por "Poucos casos neste filtro para afirmar um padrão."
 
 ---
@@ -388,9 +392,10 @@ Valores padrão = `ESTADO_PADRAO`, uma constante. O botão `#f-limpar` volta par
 
 ### 5.5 Bibliotecas e visual
 
-- Chart.js 4, Leaflet 1.9, Leaflet.heat (+ plugin `chartjs-chart-matrix` para o heatmap, ou heatmap em `<table>`), com **cópia local em `web/vendor/`**, sem depender de CDN na hora da apresentação.
-- Os tiles do OpenStreetMap precisam de internet. Sem rede, o mapa mostra só a camada de calor sobre fundo neutro, sem quebrar.
-- Paleta fixa: fatal `#C0392B`, grave `#E67E22`, leve `#F1C40F`, neutro `#5D6D7E`. Fonte mínima de 16px. Leitura boa em projetor e layout responsivo.
+- Leaflet 1.9 e Leaflet.heat, com **cópia local em `web/vendor/`**, sem depender de CDN na hora da apresentação. **Decisão (2026-12-11):** os gráficos são HTML/CSS puro (barras, grade de calor, matrizes), sem Chart.js, para seguir o visual de referência abaixo.
+- **Mapa base:** Esri "World Dark Gray" (`server.arcgisonline.com`), com atribuição na tela. Os servidores de tiles do OpenStreetMap **bloqueiam** páginas abertas via `file://` (não há Referer), e o CARTO passou a exigir chave. Os tiles precisam de internet. Sem rede, o mapa mostra só os pontos/calor sobre fundo neutro, sem quebrar.
+- **Visual de referência (decidido pelo orquestrador):** o artefato "Observatório Viário" (tema escuro, mapa ao fundo, painéis flutuantes). Cores da interface: vermelho `#ef6b61`, âmbar `#e0a040`, azul `#417be3`, neutro `#5d6d7e`, fundo `#0b1017`. Tamanhos de fonte seguem o artefato (10–13px nos painéis), e não o mínimo de 16px pedido antes. Se a apresentação for em projetor, rever os tamanhos.
+- Layout responsivo: abaixo de 1100px os painéis empilham sob o mapa.
 - Números em pt-BR: `toLocaleString("pt-BR")`, porcentagem com 1 casa e vírgula.
 
 ---
@@ -432,7 +437,13 @@ Os dois começam juntos. O FRONT **nunca espera** o BACK porque usa o mock.
 - Nunca usar o código bruto da fonte na tela: sempre passar por `decodificar()`.
 - Toda aba lida com dado ausente: array vazio, `null`, `modelo.status != "ok"`.
 - Não recalcular métricas do modelo: só exibir o que veio em `modelo`.
-- O `data.mock.js` segue **exatamente** o §3, incluindo os dicionários na mesma ordem.
+- O `data.mock.js` segue **exatamente** o §3, incluindo os dicionários na mesma ordem. Os registros são fictícios, mas as coordenadas são sorteadas de uma amostra de posições **reais** de `data/rmbs/sinistros_rmbs.csv` (por município × tipo de via), para os pontos caírem em ruas e rodovias. Estados do modelo para teste: `?modelo=ausente` e `?modelo=indicadores`.
+- Enquanto `web/data/data.js` não existir, o navegador registra um erro 404 desse arquivo no console. É esperado: some quando o BACK entregar.
+
+### Integração (BACK + FRONT)
+- Não há adequação de código: o FRONT só lê `window.INFOSIGA_DATA` de `web/data/data.js`. Quando ele existe, o mock é ignorado.
+- `docs/STATUS.md`: os dois agents mudam linhas vizinhas, e o git costuma marcar conflito. No merge, manter as duas linhas.
+- Depois do merge: `web/index.html?debug=1` → os dois testes "OK" no console; faixa "DADOS FICTÍCIOS" ausente; cards de 2025 batendo com `reports/qualidade_dados.md`; conferir a intensidade do mapa de calor com o volume real (`max` em `web/js/mapa.js`, calibrado no mock).
 
 ---
 
