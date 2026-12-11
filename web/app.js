@@ -16,6 +16,7 @@ function copiarPadrao() { return { aba: ESTADO_PADRAO.aba, filtros: Object.assig
 var estado = copiarPadrao();
 var ABAS = ["panorama", "mapa", "priorizacao", "sobre"];
 var listaRankingAberta = { periodos: false, perfis: false };
+var municipiosExpandidos = false;
 
 // ---------- URL ----------
 var CHAVES_INT = ["municipio", "ano", "ano_inicio", "ano_fim", "turno", "mes", "tipo_via", "tipo_sinistro"];
@@ -41,7 +42,11 @@ function gravarUrl() {
     q.set(k, typeof f[k] === "boolean" ? (f[k] ? "1" : "0") : String(f[k]));
   });
   var s = q.toString();
-  history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash);
+  try {
+    history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash);
+  } catch (e) {
+    // Alguns navegadores bloqueiam replaceState em file:// (origem opaca); os filtros seguem funcionando sem atualizar a URL.
+  }
 }
 
 // ---------- montagem dos controles ----------
@@ -91,6 +96,10 @@ function montarControles() {
   el("f-limpar").addEventListener("click", function () {
     var aba = estado.aba; estado = copiarPadrao(); estado.aba = aba; mudouFiltro();
   });
+  var btMun = el("mun-ver-todos");
+  if (btMun) btMun.addEventListener("click", function () {
+    municipiosExpandidos = !municipiosExpandidos; renderizar(estado.aba);
+  });
   Array.prototype.forEach.call(document.querySelectorAll("[data-aba]"), function (bt) {
     bt.addEventListener("click", function () { estado.aba = bt.getAttribute("data-aba"); mudouFiltro(); });
   });
@@ -136,13 +145,14 @@ function renderizar(aba) {
   });
   var f = estado.filtros;
   var rotP = rotuloPeriodo(f);
+  var contexto = (f.municipio !== null ? decodificar("municipio", f.municipio) : "RMBS") + " · " + rotP;
   Array.prototype.forEach.call(document.querySelectorAll("[data-rot-periodo]"), function (n) { n.textContent = rotP; });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-rot-filtro]"), function (n) {
-    n.textContent = (f.municipio !== null ? decodificar("municipio", f.municipio) : "RMBS") + " · " + rotP;
-  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-rot-filtro]"), function (n) { n.textContent = contexto; });
+  if (el("mapa-contexto")) el("mapa-contexto").textContent = contexto;
   el("aviso-pre-2019").hidden = periodoDe(f)[0] >= 2019;
 
   var r = aplicarFiltros(estado);
+  renderMapaVidro(r.S, r.V);
   var extra = {};
   if (aba === "panorama") renderPanorama(r.S, r.V);
   else if (aba === "mapa") renderMapa(r.S, r.V);
@@ -157,20 +167,24 @@ function renderPanorama(S, V) {
   var ind = calcularIndicadores(S, V, f);
   var ins = calcularInsights(S, V, f);
 
-  // KPIs
-  function kpi(id, valor, variacao, inverso) {
+  // KPIs (contadores segmentados)
+  function kpi(id, valor, variacao) {
     var c = el(id);
-    c.querySelector(".kpi-num").textContent = valor;
-    var vv = c.querySelector(".kpi-var");
-    if (variacao === null || variacao === undefined) { vv.textContent = ""; vv.className = "kpi-var"; return; }
+    if (!c) return;
+    var n = c.querySelector(".n");
+    if (n) n.textContent = valor;
+    var vv = c.querySelector(".v");
+    if (!vv) return;
+    if (variacao === null || variacao === undefined) { vv.textContent = ""; vv.className = "v"; return; }
     vv.textContent = fmtVar(variacao);
-    vv.className = "kpi-var " + (variacao > 0 ? "sobe" : (variacao < 0 ? "cai" : ""));
+    vv.className = "v " + (variacao > 0 ? "sobe" : (variacao < 0 ? "cai" : ""));
   }
   var va = ind.variacao_ano || {};
   kpi("card-sinistros", ind.valido_sinistros ? fmtNum(ind.total_sinistros) : "—", va.sinistros);
   kpi("card-obitos", fmtNum(ind.total_obitos), va.obitos);
   kpi("card-pct-fatais", ind.pct_fatais === null ? "—" : fmtPct(ind.pct_fatais), null);
   kpi("card-letalidade", ind.letalidade === null ? "—" : fmtDec(ind.letalidade), va.letalidade);
+  renderStatusMunicipios(S);
   var notas = [];
   if (!ind.valido_sinistros) notas.push("Antes de 2019 só há registros fatais: sinistros, % fatais e letalidade aparecem como “—”.");
   if (ind.nota_variacao) notas.push("Variação " + ind.nota_variacao + ".");
@@ -181,7 +195,7 @@ function renderPanorama(S, V) {
   // Destaques
   el("destaques").innerHTML = gerarDestaques(ins, f, "panorama").map(function (t) { return "<li>" + t + "</li>"; }).join("");
 
-  // Óbitos por município (I08) — lista selecionável como no artefato
+  // Óbitos por município (I08) — cartões selecionáveis em grade
   var todos = filtrarSinistros(Object.assign({}, f, { municipio: null }));
   var grupos = agruparPor(todos, "municipio");
   var porMun = DADOS.meta.dicionarios.municipio.map(function (m, ix) {
@@ -191,24 +205,38 @@ function renderPanorama(S, V) {
   var maxOb = porMun.length ? porMun[0].obitos : 0;
   var nAnos = periodoDe(f)[1] - periodoDe(f)[0] + 1;
   var totOb = porMun.reduce(function (s, x) { return s + x.obitos; }, 0);
-  var html = '<button type="button" class="linha-sel todos" data-mun="" aria-pressed="' + (f.municipio === null) + '"><span>RMBS (todos)</span><span class="val">' + fmtNum(totOb) + "</span></button>";
-  html += porMun.map(function (x) {
+  var anos = DADOS.meta.anos, indiceAno = {};
+  anos.forEach(function (a, k) { indiceAno[a] = k; });
+  var Sfull = filtrarSinistros(Object.assign({}, f, { municipio: null }), { ignorarAno: true });
+  var series = {};
+  Sfull.forEach(function (i) {
+    var m = SC.municipio[i]; if (m === null) return;
+    if (!series[m]) { series[m] = []; for (var k = 0; k < anos.length; k++) series[m].push(0); }
+    var k = indiceAno[SC.ano[i]];
+    if (k !== undefined) series[m][k] += SC.n_obitos[i];
+  });
+  var mostrar = municipiosExpandidos ? porMun : porMun.slice(0, 4);
+  el("graf-obitos-municipio").innerHTML = mostrar.map(function (x) {
     var taxa = x.pop ? x.obitos / nAnos / x.pop * 100000 : null;
-    return '<button type="button" class="linha-sel" data-mun="' + x.idx + '" aria-pressed="' + (f.municipio === x.idx) + '"' + (taxa !== null ? ' title="' + fmtDec(taxa) + ' óbitos por 100 mil hab./ano"' : "") + ">" +
-      '<span class="esq-l"><span class="dot" style="background:' + corSeveridade(x.obitos, maxOb) + '"></span>' + esc(x.rotulo) + "</span>" +
-      '<span class="val">' + (taxa !== null ? "<small>" + fmtDec(taxa) + "</small>" : "") + fmtNum(x.obitos) + "</span></button>";
+    var pctOb = totOb ? x.obitos / totOb * 100 : 0;
+    return '<button type="button" class="cartao-mun" data-mun="' + x.idx + '" aria-pressed="' + (f.municipio === x.idx) + '"' + (taxa !== null ? ' title="' + fmtDec(taxa) + ' óbitos por 100 mil hab./ano"' : "") + ">" +
+      '<span class="l1"><span class="nome">' + esc(x.rotulo) + '</span><span class="num">' + fmtNum(x.obitos) + "</span></span>" +
+      '<span class="mini"><canvas width="300" height="146" data-serie="' + x.idx + '"></canvas></span>' +
+      '<span class="l3"><span class="st"><i style="background:' + corSeveridade(x.obitos, maxOb) + '"></i>' + (taxa !== null ? fmtDec(taxa) + "/100 mil" : "sem pop.") + "</span>" +
+      '<span class="tag">' + fmtPct(pctOb) + " dos óbitos</span></span></button>";
   }).join("");
-  el("graf-obitos-municipio").innerHTML = html;
   Array.prototype.forEach.call(el("graf-obitos-municipio").querySelectorAll("[data-mun]"), function (bt) {
     bt.addEventListener("click", function () {
-      var v = bt.getAttribute("data-mun");
-      var novo = v === "" ? null : +v;
+      var novo = +bt.getAttribute("data-mun");
       estado.filtros.municipio = estado.filtros.municipio === novo ? null : novo;
       mudouFiltro();
     });
   });
-  el("pan-sel-ob").textContent = fmtNum(ind.total_obitos);
-  el("pan-sel-nome").textContent = f.municipio !== null ? decodificar("municipio", f.municipio) : "RMBS · 9 municípios";
+  Array.prototype.forEach.call(el("graf-obitos-municipio").querySelectorAll("canvas[data-serie]"), function (cv) {
+    desenharSparkline(cv, series[+cv.getAttribute("data-serie")] || []);
+  });
+  var btTodos = el("mun-ver-todos");
+  if (btTodos) btTodos.textContent = municipiosExpandidos ? "Ver menos" : "Ver todos";
 
   renderEvolucao(f);
   renderModoVitima(V, f);
@@ -228,29 +256,86 @@ function renderEvolucao(f) {
   anos.forEach(function (a) { porAno[a] = 0; moto[a] = 0; });
   S.forEach(function (i) { porAno[SC.ano[i]] = (porAno[SC.ano[i]] || 0) + SC.n_obitos[i]; });
   V.forEach(function (i) { if (VC.gravidade[i] === IDX.fatal && VC.modo_vitima[i] === IDX.moto) moto[VC.ano[i]] = (moto[VC.ano[i]] || 0) + VC.n[i]; });
-  var max = Math.max.apply(null, anos.map(function (a) { return porAno[a]; })) || 1;
   var per = periodoDe(f), inc = (DADOS.meta.cobertura || {}).ano_incompleto;
-  var cols = anos.map(function (a) {
-    var ativo = a >= per[0] && a <= per[1];
-    return '<div class="col-a' + (ativo ? " ativo" : "") + (a === inc ? " parcial" : "") + '" style="height:' + (porAno[a] / max * 100).toFixed(1) + '%" title="' + a + ": " + fmtNum(porAno[a]) + " óbitos · " + fmtNum(moto[a]) + " motociclistas" + (a === inc ? " (ano incompleto)" : "") + '"></div>';
-  }).join("");
-  // linha de motociclistas em SVG por cima
-  var n = anos.length, pts = anos.map(function (a, k) {
-    var x = (k + 0.5) / n * 100, y = 100 - moto[a] / max * 100;
-    return x.toFixed(2) + "," + y.toFixed(2);
-  });
-  var svg = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts.join(" ") + '" fill="none" stroke="' + COR.ambar + '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
-  var eixo = [anos[0], 2019, 2022, anos[n - 1]].map(function (a) { return "<span>" + a + "</span>"; }).join("");
-  el("graf-evolucao-anual").innerHTML = '<div class="colunas-ano" role="img" aria-label="Óbitos por ano de ' + anos[0] + " a " + anos[n - 1] + '">' + cols + svg + "</div>" +
-    '<div class="eixo-anos">' + eixo + "</div>" +
-    '<div class="leg-evol"><span><i style="background:' + COR.azulClaro + '"></i>óbitos (período)</span><span><i class="linha"></i>motociclistas</span><span><i class="parcial-i" style="background:repeating-linear-gradient(135deg,#7fa6f0 0 2px,transparent 2px 4px)"></i>' + inc + " até out.</span></div>";
+  var total = 0, totalMoto = 0;
+  anos.forEach(function (a) { if (a >= per[0] && a <= per[1]) { total += porAno[a]; totalMoto += moto[a]; } });
+  el("evol-total").textContent = fmtNum(total);
+  el("evol-unid").textContent = "óbitos";
+  el("evol-sub").textContent = (f.municipio !== null ? decodificar("municipio", f.municipio) : "RMBS") + " · " + rotuloPeriodo(f) + " · " + fmtNum(totalMoto) + " motociclistas";
+
   // variação: último ano completo do período vs. anterior
   var alvo = f.ano !== null ? f.ano : Math.min(per[1], inc ? inc - 1 : per[1]);
   var v = el("evol-var");
   if (alvo > anos[0] && porAno[alvo - 1] && alvo !== inc) {
     var d = (porAno[alvo] - porAno[alvo - 1]) / porAno[alvo - 1] * 100;
-    v.textContent = fmtVar(d); v.className = "num-var" + (d < 0 ? " cai" : ""); v.title = alvo + " vs. " + (alvo - 1);
-  } else { v.textContent = ""; }
+    v.textContent = fmtVar(d); v.className = "var" + (d < 0 ? " cai" : ""); v.title = alvo + " vs. " + (alvo - 1);
+  } else { v.textContent = ""; v.className = "var"; }
+
+  // linha de óbitos + linha de motociclistas
+  var W = 340, H = 120, padX = 8, padY = 14, n = anos.length;
+  var maxAll = Math.max(Math.max.apply(null, anos.map(function (a) { return porAno[a]; })),
+    Math.max.apply(null, anos.map(function (a) { return moto[a]; }))) || 1;
+  function X(k) { return padX + k * (W - 2 * padX) / (n - 1); }
+  function Y(val) { return H - padY - val / maxAll * (H - 2 * padY); }
+  var ptsOb = anos.map(function (a, k) { return X(k).toFixed(1) + "," + Y(porAno[a]).toFixed(1); });
+  var ptsMoto = anos.map(function (a, k) { return X(k).toFixed(1) + "," + Y(moto[a]).toFixed(1); });
+  var i0 = anos.indexOf(per[0]), i1 = anos.indexOf(per[1]), faixa = "";
+  if (i0 >= 0 && i1 >= 0) {
+    var x0 = X(i0) - 2, x1 = X(i1) + 2;
+    faixa = '<rect x="' + x0.toFixed(1) + '" y="' + padY + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (H - 2 * padY) + '" fill="rgba(236,236,238,.05)" rx="4"/>';
+  }
+  var incIdx = anos.indexOf(inc), obLinha, tracejado = "";
+  if (incIdx > 0) {
+    obLinha = ptsOb.slice(0, incIdx).join(" ");
+    tracejado = '<polyline points="' + ptsOb.slice(incIdx - 1, incIdx + 1).join(" ") + '" fill="none" stroke="' + COR.azulClaro + '" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>';
+  } else { obLinha = ptsOb.join(" "); }
+  el("graf-evolucao-anual").innerHTML = '<svg class="linha-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="Óbitos por ano de ' + anos[0] + " a " + anos[n - 1] + '">' +
+    faixa +
+    '<polyline points="' + obLinha + '" fill="none" stroke="' + COR.azulClaro + '" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
+    tracejado +
+    '<polyline points="' + ptsMoto.join(" ") + '" fill="none" stroke="' + COR.ambar + '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>' +
+    '<text x="' + padX + '" y="' + (H - 2) + '" fill="#8e9097" font-size="9">' + anos[0] + "</text>" +
+    '<text x="' + (W - 2) + '" y="' + (H - 2) + '" fill="#8e9097" font-size="9" text-anchor="end">' + anos[n - 1] + "</text>" +
+    "</svg>" +
+    '<div class="leg"><span><i style="border-color:' + COR.azulClaro + '"></i>óbitos</span><span><i class="ambar"></i>motociclistas</span>' + (inc ? '<span><i class="trac"></i>' + inc + " até out.</span>" : "") + "</div>";
+}
+
+/** Desenha o mini gráfico de óbitos por ano de um município. */
+function desenharSparkline(cv, vals) {
+  if (!cv || !vals.length) return;
+  var w = cv.width, h = cv.height, pad = 8, ctx = cv.getContext && cv.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, w, h);
+  var max = Math.max.apply(null, vals.concat([1]));
+  var n = vals.length;
+  function x(k) { return n === 1 ? w / 2 : pad + k * (w - 2 * pad) / (n - 1); }
+  function y(v) { return h - pad - v / max * (h - 2 * pad); }
+  ctx.beginPath();
+  ctx.moveTo(x(0), h - pad);
+  vals.forEach(function (v, k) { ctx.lineTo(x(k), y(v)); });
+  ctx.lineTo(x(n - 1), h - pad);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(127,166,240,.14)";
+  ctx.fill();
+  ctx.beginPath();
+  vals.forEach(function (v, k) { if (k) ctx.lineTo(x(k), y(v)); else ctx.moveTo(x(k), y(v)); });
+  ctx.lineWidth = 2; ctx.strokeStyle = COR.azulClaro; ctx.lineJoin = "round"; ctx.stroke();
+}
+
+/** Contadores "Municípios críticos" e "Em atenção" (letalidade vs. média do filtro). */
+function renderStatusMunicipios(S) {
+  var nc = el("n-criticos"), na = el("n-atencao");
+  if (!nc && !na) return;
+  if (periodoDe(estado.filtros)[0] < 2019) { if (nc) nc.textContent = "—"; if (na) na.textContent = "—"; return; }
+  var media = S.length ? somar(S, "n_obitos") / S.length * 100 : 0;
+  var crit = 0, aten = 0;
+  letalidadePor(S, "municipio").forEach(function (g) {
+    if (g.sinistros < 30 || media === 0) return;
+    if (g.letalidade >= media * 1.5) crit++;
+    else if (g.letalidade > media) aten++;
+  });
+  if (nc) nc.textContent = fmtNum(crit);
+  if (na) na.textContent = fmtNum(aten);
 }
 
 /** I01–I03: óbitos (ou óbitos + graves) por meio de transporte. */
@@ -365,7 +450,7 @@ function renderAdministracao(S) {
   var nd = IDX.nd.administracao, totOb = somar(S, "n_obitos"), totS = S.length;
   var max = Math.max.apply(null, g.map(function (x) { return x.obitos; })) || 1;
   var valido = periodoDe(estado.filtros)[0] >= 2019;
-  var html = '<div class="tab-adm"><span class="cab">Administração</span><span class="cab n">Óbitos</span><span class="cab n">Letal.</span>';
+  var html = '<div class="tab-adm"><span class="cabc">Administração</span><span class="cabc n">Óbitos</span><span class="cabc n">Letal.</span>';
   g.forEach(function (x) {
     var cinza = x.idx === nd || x.idx === null;
     html += '<span class="nome' + (cinza ? " cinza" : "") + '" title="' + fmtPct(x.sinistros / totS * 100) + " dos sinistros · " + fmtPct(totOb ? x.obitos / totOb * 100 : 0) + ' dos óbitos">' + esc(decodificar("administracao", x.idx)) +
@@ -379,13 +464,58 @@ function renderAdministracao(S) {
   el("graf-administracao").innerHTML = html;
 }
 
+/** Rodapé do mapa: pico de risco (I10) e fatores do modelo de IA. */
+function renderMapaVidro(S, V) {
+  var ins = calcularInsights(S, V, estado.filtros);
+  var picoT = el("pico-titulo"), picoR = el("pico-razao"), picoG = el("pico-grade");
+  if (picoT) {
+    if (ins.I10) {
+      picoT.textContent = DADOS.meta.dicionarios.dia_semana[ins.I10.d].rotulo + " · " + ins.I10.h + "h";
+      var totalOb = somar(S, "n_obitos");
+      picoR.textContent = fmtNum(ins.I10.v) + " óbitos" + (totalOb ? " · " + fmtPct(ins.I10.v / totalOb * 100) + " do total" : "");
+    } else { picoT.textContent = "—"; picoR.textContent = ""; }
+  }
+  if (picoG) {
+    var grade = heatmapHoraDia(S), mx = 0;
+    grade.forEach(function (l) { l.forEach(function (v) { if (v > mx) mx = v; }); });
+    if (!mx) picoG.innerHTML = '<div class="vazio">Nenhum óbito com hora informada.</div>';
+    else {
+      var dias = DADOS.meta.dicionarios.dia_semana;
+      picoG.innerHTML = '<div style="display:grid;grid-template-columns:18px repeat(24,minmax(0,1fr));gap:2px;align-items:center">' +
+        grade.map(function (l, d) {
+          return '<span style="font-size:9px;color:#8e9097">' + esc(dias[d].rotulo) + "</span>" + l.map(function (v) {
+            return '<div style="height:6px;border-radius:1px;background:' + corCalor(mx ? v / mx : 0) + '" title="' + esc(dias[d].rotulo) + " " + v + (v === 1 ? " óbito" : " óbitos") + '"></div>';
+          }).join("");
+        }).join("") + "</div>";
+    }
+  }
+
+  var M = DADOS.modelo || { status: "ausente" };
+  var imp = (M.shap_global && M.shap_global.length) ? M.shap_global
+    : (M.importancias || []).map(function (x) { return { rotulo: x.rotulo, media_abs: x.importancia }; });
+  var auc = null;
+  if (M.modelos && M.modelos.length) {
+    var m = M.modelos.filter(function (x) { return x.nome === M.modelo_escolhido; })[0] || M.modelos[0];
+    if (m && m.metricas && m.metricas.roc_auc) auc = m.metricas.roc_auc.media;
+  }
+  if (el("fat-auc")) el("fat-auc").textContent = auc !== null ? "ROC-AUC " + fmtDec(auc, 2) : "";
+  if (el("fat-v") && el("fat-r")) {
+    if (imp.length) { el("fat-v").textContent = fmtDec(imp[0].media_abs, 2); el("fat-r").textContent = imp[0].rotulo; }
+    else { el("fat-v").textContent = "—"; el("fat-r").textContent = "modelo indisponível"; }
+  }
+  if (el("fat-barras")) el("fat-barras").innerHTML = imp.length ? barrasHorizontais(imp.slice(0, 4).map(function (x) {
+    return { rotulo: x.rotulo, valor: x.media_abs, texto: fmtDec(x.media_abs, 2), cor: COR.ambar };
+  }), { max: imp[0].media_abs || 1 }) : "";
+}
+
 // ===================== MAPA =====================
 function renderMapa(S, V) {
   var f = estado.filtros;
   var ob = somar(S, "n_obitos"), valido = periodoDe(f)[0] >= 2019;
-  el("mapa-kpi-sin").querySelector(".kpi-num").textContent = valido ? fmtNum(S.length) : "—";
-  el("mapa-kpi-ob").querySelector(".kpi-num").textContent = fmtNum(ob);
-  el("mapa-kpi-let").querySelector(".kpi-num").textContent = valido && S.length ? fmtDec(ob / S.length * 100) : "—";
+  el("mapa-kpi-sin").querySelector(".n").textContent = valido ? fmtNum(S.length) : "—";
+  el("mapa-kpi-ob").querySelector(".n").textContent = fmtNum(ob);
+  el("mapa-kpi-let").querySelector(".n").textContent = valido && S.length ? fmtDec(ob / S.length * 100) : "—";
+  el("mapa-kpi-fat").querySelector(".n").textContent = fmtNum(somar(S, "fatal"));
 
   var ins = calcularInsights(S, V, f);
   ins._obitos_sinistros = ob;
@@ -432,7 +562,7 @@ function renderMapa(S, V) {
   else {
     var mt = matrizViaTurno(S);
     var mxl = Math.max.apply(null, mt.celulas.map(function (c) { return c.letalidade || 0; }));
-    var html = '<div class="matriz"><span></span>' + mt.turnos.map(function (t) { return '<span class="cab">' + esc(decodificar("turno", t).split(" (")[0]) + "</span>"; }).join("");
+    var html = '<div class="matriz"><span></span>' + mt.turnos.map(function (t) { return '<span class="cabc">' + esc(decodificar("turno", t).split(" (")[0]) + "</span>"; }).join("");
     mt.vias.forEach(function (v) {
       html += '<span class="lin">' + esc(decodificar("tipo_via", v)) + "</span>";
       mt.turnos.forEach(function (t) {
@@ -486,6 +616,11 @@ function renderPriorizacao() {
   // importância (SHAP global; se não houver, importâncias)
   var imp = (M.shap_global && M.shap_global.length) ? M.shap_global.map(function (x) { return { r: x.rotulo, v: x.media_abs }; })
     : (M.importancias || []).map(function (x) { return { r: x.rotulo, v: x.importancia }; });
+  var topoV = el("shap-topo-v"), topoR = el("shap-topo-r");
+  if (topoV && topoR) {
+    if (imp.length) { topoV.textContent = fmtDec(imp[0].v, 2); topoR.textContent = imp[0].r; }
+    else { topoV.textContent = "—"; topoR.textContent = temModelo ? "" : "modelo ausente"; }
+  }
   if (!temModelo || !imp.length) {
     el("graf-importancia").innerHTML = vazio("Modelo indisponível. O ranking abaixo usa só indicadores.");
     el("nota-metricas").textContent = "";
@@ -510,7 +645,7 @@ function renderPriorizacao() {
   else {
     var nomes = [["roc_auc", "ROC-AUC"], ["pr_auc", "PR-AUC"], ["recall_fatal", "Recall (fatal)"], ["precisao_fatal", "Precisão (fatal)"], ["f1_fatal", "F1 (fatal)"]];
     var cols = mods.slice(0, 2);
-    var html = '<div class="grade" style="grid-template-columns:minmax(0,1fr) repeat(' + cols.length + ',72px)"><span class="cab">Métrica</span>' + cols.map(function (m) { return '<span class="cab r">' + esc(m.rotulo.replace("Árvore de decisão", "Árvore")) + "</span>"; }).join("");
+    var html = '<div class="grade" style="grid-template-columns:minmax(0,1fr) repeat(' + cols.length + ',72px)"><span class="cabc">Métrica</span>' + cols.map(function (m) { return '<span class="cabc r">' + esc(m.rotulo.replace("Árvore de decisão", "Árvore")) + "</span>"; }).join("");
     nomes.forEach(function (n) {
       html += '<span class="sub">' + n[1] + "</span>" + cols.map(function (m) {
         var v = m.metricas && m.metricas[n[0]];
@@ -527,7 +662,7 @@ function renderPriorizacao() {
   var mc = escolhido && escolhido.matriz_confusao;
   el("rot-matriz").textContent = escolhido ? escolhido.rotulo + " · limiar " + fmtDec(escolhido.limiar, 2) : "";
   el("matriz-confusao").innerHTML = !mc ? vazio("Sem matriz de confusão.") :
-    '<div class="matriz-conf"><span></span><span class="cab">Previsto não fatal</span><span class="cab">Previsto fatal</span>' +
+    '<div class="matriz-conf"><span></span><span class="cabc">Previsto não fatal</span><span class="cabc">Previsto fatal</span>' +
     '<span class="lin">Real não fatal</span><div class="c" style="background:rgba(65,123,227,.22)"><b>' + fmtNum(mc.vn) + '</b><small>verdadeiro negativo</small></div><div class="c" style="background:rgba(224,160,64,.18)"><b>' + fmtNum(mc.fp) + '</b><small>falso alarme</small></div>' +
     '<span class="lin">Real fatal</span><div class="c" style="background:rgba(239,107,97,.22)"><b>' + fmtNum(mc.fn) + '</b><small>fatal não detectado</small></div><div class="c" style="background:rgba(65,123,227,.38)"><b>' + fmtNum(mc.vp) + "</b><small>fatal detectado</small></div></div>";
 
@@ -537,7 +672,7 @@ function renderPriorizacao() {
   function corScore(s) { return s >= 70 ? COR.vermelho : (s >= 40 ? COR.ambar : COR.azulClaro); }
   if (!rm.length) el("ranking-municipios").innerHTML = vazio("Ranking indisponível.");
   else {
-    el("ranking-municipios").innerHTML = '<div class="grade grade-rank"><span class="cab">#</span><span class="cab">Município</span><span class="cab r">Score</span><span class="cab r">Letal.</span>' +
+    el("ranking-municipios").innerHTML = '<div class="grade grade-rank"><span class="cabc">#</span><span class="cabc">Município</span><span class="cabc r">Score</span><span class="cabc r">Letal.</span>' +
       rm.map(function (x) {
         var hl = f.municipio === x.municipio ? " hl" : "";
         return '<span class="pos' + hl + '">' + x.posicao + '</span><span class="' + hl.trim() + '" title="' + fmtNum(x.obitos) + " óbitos · " + fmtNum(x.sinistros) + ' sinistros">' + esc(decodificar("municipio", x.municipio)) + '</span><span class="n r' + hl + '" style="color:' + corScore(x.score) + '">' + x.score + '</span><span class="n r sub' + hl + '">' + fmtDec(x.letalidade) + "</span>";
@@ -546,7 +681,7 @@ function renderPriorizacao() {
   function listaRank(id, itens, chave, rotulo, extra) {
     if (!itens.length) { el(id).innerHTML = vazio("Ranking indisponível."); return; }
     var aberto = listaRankingAberta[chave], mostrar = aberto ? itens : itens.slice(0, 5);
-    el(id).innerHTML = '<div class="grade grade-rank"><span class="cab">#</span><span class="cab">' + rotulo + '</span><span class="cab r">Score</span><span class="cab r">' + extra.cab + "</span>" +
+    el(id).innerHTML = '<div class="grade grade-rank"><span class="cabc">#</span><span class="cabc">' + rotulo + '</span><span class="cabc r">Score</span><span class="cabc r">' + extra.cab + "</span>" +
       mostrar.map(function (x) {
         return '<span class="pos">' + x.posicao + "</span><span>" + extra.nome(x) + '</span><span class="n r" style="color:' + corScore(x.score) + '">' + x.score + '</span><span class="n r sub">' + extra.val(x) + "</span>";
       }).join("") + "</div>" + (itens.length > 5 ? '<button type="button" class="ver-mais" data-ver="' + chave + '">' + (aberto ? "Mostrar menos" : "Ver todos (" + itens.length + ")") + "</button>" : "");
@@ -588,7 +723,7 @@ function renderSobre() {
     '<span class="sub">Sem coordenada</span><span class="n r">' + fmtNum(q.n_sem_coord) + "</span>" +
     '<span class="sub">Sem hora</span><span class="n r">' + fmtNum(q.n_sem_hora) + "</span>" +
     "</div>" + ((m.checagens && m.checagens.por_ano || []).length ?
-      '<div class="grade" style="grid-template-columns:44px repeat(3,minmax(0,1fr));margin-top:14px"><span class="cab">Ano</span><span class="cab r">Sinistros</span><span class="cab r">Óbitos</span><span class="cab r">Fatais</span>' +
+      '<div class="grade" style="grid-template-columns:44px repeat(3,minmax(0,1fr));margin-top:14px"><span class="cabc">Ano</span><span class="cabc r">Sinistros</span><span class="cabc r">Óbitos</span><span class="cabc r">Fatais</span>' +
       m.checagens.por_ano.map(function (r) {
         return '<span class="n sub">' + r.ano + '</span><span class="n r">' + (r.ano < c.inicio_nao_fatais ? "—" : fmtNum(r.sinistros)) + '</span><span class="n r">' + fmtNum(r.obitos) + '</span><span class="n r">' + fmtNum(r.sinistros_fatais) + "</span>";
       }).join("") + '</div><p class="nota">Antes de ' + esc(c.inicio_nao_fatais) + " só há registros fatais: o total de sinistros aparece como “—”.</p>" : "");
@@ -597,7 +732,8 @@ function renderSobre() {
 // ===================== início =====================
 function iniciar() {
   if (!carregarDados()) {
-    document.querySelector(".conteudo").innerHTML = '<div class="card" style="position:absolute;top:90px;left:50%;transform:translateX(-50%);pointer-events:auto;max-width:420px"><h2>Dados não encontrados</h2><p class="nota">Não foi possível carregar data/data.js nem data/data.mock.js.</p></div>';
+    var painel = document.querySelector(".painel");
+    if (painel) painel.innerHTML = '<div class="cartao"><div class="cab"><span class="t">Dados não encontrados</span></div><p class="nota">Não foi possível carregar data/data.js nem data/data.mock.js.</p></div>';
     return;
   }
   el("faixa-mock").hidden = DADOS.meta.mock !== true;

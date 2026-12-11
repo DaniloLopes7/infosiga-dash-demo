@@ -37,7 +37,7 @@ function barrasHorizontais(itens, opts) {
     var w = Math.max(0, Math.min(100, (x.valor || 0) / max * 100));
     return '<div class="barra-l' + (opts.larga ? " larga" : "") + (x.cinza ? " cinza" : "") + '" title="' + esc(x.dica || "") + '">' +
       '<span class="rot-b">' + esc(x.rotulo) + "</span>" +
-      '<div class="trilho"><div style="width:' + w.toFixed(1) + "%;" + (x.cor && !x.cinza ? "background:" + x.cor : "") + '"></div></div>' +
+      '<div class="trilho-b"><div style="width:' + w.toFixed(1) + "%;" + (x.cor && !x.cinza ? "background:" + x.cor : "") + '"></div></div>' +
       '<span class="v">' + esc(x.texto) + "</span></div>";
   }).join("");
 }

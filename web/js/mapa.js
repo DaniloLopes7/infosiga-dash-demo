@@ -40,6 +40,8 @@ function iniciarMapa() {
 
   el("zoom-mais").addEventListener("click", function () { m.zoomIn(); });
   el("zoom-menos").addEventListener("click", function () { m.zoomOut(); });
+  var zc = el("zoom-centro");
+  if (zc) zc.addEventListener("click", function () { m.flyToBounds(MAPA.limites, { duration: 0.5 }); });
   Array.prototype.forEach.call(document.querySelectorAll("[data-camada]"), function (bt) {
     bt.addEventListener("click", function () { MAPA.camada = bt.getAttribute("data-camada"); renderizar(estado.aba); });
   });
@@ -67,9 +69,6 @@ function atualizarMapa(S, f, extra) {
   Array.prototype.forEach.call(document.querySelectorAll("[data-camada]"), function (bt) {
     bt.setAttribute("aria-pressed", String(bt.getAttribute("data-camada") === MAPA.camada));
   });
-  el("legenda-pontos").hidden = calor;
-  el("legenda-calor").hidden = !calor;
-
   MAPA.pontos.clearLayers();
   if (MAPA.calor) { MAPA.mapa.removeLayer(MAPA.calor); MAPA.calor = null; }
 
@@ -106,8 +105,8 @@ function atualizarMapa(S, f, extra) {
   var p = periodoDe(f), msg = "<b>" + fmtNum(noMapa) + "</b> sinistros no mapa · <b>" + fmtNum(semCoord) + "</b> sem coordenada";
   if (p[0] <= 2025 && p[1] >= 2025) msg += ' · <span class="alerta">Em 2025, 41% dos sinistros não têm coordenada: o mapa mostra só parte deles.</span>';
   if (!S.length) msg = "Nenhum sinistro com estes filtros";
-  el("mapa-contagem").innerHTML = msg;
-  el("mapa-contagem").title = el("mapa-contagem").textContent;
+  var contagem = el("mapa-contagem");
+  if (contagem) { contagem.innerHTML = msg; contagem.title = contagem.textContent; }
 
   // enquadramento ao trocar de município
   if (MAPA.ultimoMun !== f.municipio) {
@@ -184,7 +183,7 @@ function desenharMarcas(f, extra) {
   }
 }
 
-/** Folga do enquadramento: em telas grandes os painéis laterais cobrem as bordas do mapa. */
+/** Folga do enquadramento para os chips (topo) e o rodapé de vidro sobre o mapa. */
 function paddingMapa() {
-  return window.innerWidth > 1100 ? { paddingTopLeft: [300, 60], paddingBottomRight: [320, 60] } : { padding: [20, 20] };
+  return window.innerWidth > 1080 ? { paddingTopLeft: [40, 110], paddingBottomRight: [40, 190] } : { padding: [24, 150] };
 }
