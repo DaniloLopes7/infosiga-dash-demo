@@ -126,6 +126,8 @@ window.INFOSIGA_DATA = {
 
 O BACK também grava cada parte como JSON separado (`web/data/meta.json`, `sinistros.json`, `vitimas.json`, `modelo.json`) para inspeção. O `data.js` é a junção dos quatro.
 
+> **Nota (BACK, 2026-12-11):** a implementação real acrescenta campos **aditivos** (nenhum campo deste contrato foi removido ou renomeado). Lista completa e motivos na **§9.2**.
+
 ### 3.1 `meta`
 
 ```json
@@ -288,6 +290,8 @@ O BACK escreve estas mesmas definições em `reports/fichas_indicadores.md` e pr
 
 Os valores de referência foram calculados em `data/rmbs/` (RMBS, 2019–2025). O BACK recalcula e grava em `meta.checagens.insights`. O FRONT recalcula com os filtros do usuário e, com `?debug=1`, compara os valores dos filtros padrão.
 
+> **Nota (BACK):** qual número de cada insight vai em `valor` (o que o autoteste compara) está definido na **§9.3**. Todos os I01–I16 com referência numérica batem com a coluna "referência" abaixo (I07 dá 76,3).
+
 | id | aba / elemento | pergunta | cálculo (caminho dos dados) | visual | referência 2019–2025 | cuidado ao apresentar |
 |---|---|---|---|---|---|---|
 | I01 | Panorama `#graf-modo-vitima` + `#destaques` | Quem morre no trânsito? | `vitimas`: `sum(n)` com `gravidade=FATAL`, por `modo_vitima`, ÷ total de óbitos | barras horizontais ordenadas | **Motociclistas 40,0%** (711 de 1.776) | — |
@@ -440,3 +444,69 @@ Os dois começam juntos. O FRONT **nunca espera** o BACK porque usa o mock.
 - [ ] Os cards de 2025 (RMBS inteira) batem com `reports/qualidade_dados.md`.
 - [ ] A faixa de "DADOS FICTÍCIOS" **não** aparece com dados reais.
 - [ ] As limitações aparecem na interface: não fatais só desde 2019, 2026 incompleto, 41% dos sinistros de 2025 sem coordenada (aviso em `#mapa-contagem`), NOTIFICACAO sem dados de vítima.
+
+---
+
+## 9. Decisões e notas de implementação do BACK
+
+Registro das decisões tomadas ao construir o pipeline (2026-12-11). Elas não mudam o contrato da §3: explicam como ele foi cumprido e o que foi acrescentado.
+
+### 9.1 Ambiente e execução
+
+- A máquina não tinha Python. O ambiente é um `.venv` (Python 3.12) criado com `uv`, que está no `.gitignore`. Para recriar: `uv venv --python 3.12 .venv` e `uv pip install --python .venv/Scripts/python.exe -r requirements.txt`.
+- `python src/pipeline.py` roda 01 → 05 em ordem (~90 s). Com `--sem-modelo`, pula o 04 e mantém o `modelo.json` existente.
+- `src/comum.py` concentra os caminhos, os dicionários da §3.2 (a ordem é a mesma do contrato) e as regras compartilhadas (`modo_vitima`, `faixa_etaria`, Carnaval).
+- `node src/verificar_contrato.js` carrega o `data.js` como o navegador (sem `fetch`) e refaz pelos caminhos da §2.2 os totais por ano, alguns insights e a estrutura do modelo e dos rankings. Sai com código 1 se algo falhar.
+- `05_exportar_web.py` valida o contrato antes de gravar (ordem dos dicionários, comprimento das colunas, índices válidos, totais por ano). Se algo falhar, o `data.js` **não** é gravado.
+- Os scripts param com erro se aparecer um código da fonte que não está nos dicionários. Assim um valor novo não vira categoria errada sem ninguém perceber.
+
+### 9.2 Campos acrescentados ao contrato (aditivos)
+
+| onde | campo | por quê |
+|---|---|---|
+| `meta.checagens.insights[i]` | `descricao`, `unidade`, `detalhes` | o contrato não dizia qual número de cada insight é o `valor`. `detalhes` traz os números secundários das frases (ex.: I06 `letalidade_urbana`, `razao_rodovia_urbana`, `pct_obitos_rodovia`). As categorias em `detalhes` vêm como **código da fonte** (texto), não como índice |
+| `meta.checagens` | `filtros_insights` | registra os filtros usados nos insights (2019–2025, RMBS, notificações incluídas) |
+| `meta.checagens.por_ano[i]` | `sinistros_sem_notificacoes` | permite ao autoteste conferir também a base sem notificações |
+| `meta.qualidade` | `n_fora_bbox`, `n_sem_pessoas`, `pct_sem_coord_2025` | ver §9.4 |
+| `modelo` | `gerado_em` | rastreabilidade |
+| `modelo.shap_categorias[i]` | `rotulo_variavel`, `taxa_fatal` | `taxa_fatal` = % real de fatais na categoria, usado na frase da explicação |
+| `modelo.ranking.periodos[i]` | `risco_medio` | também entra no score dos períodos (§9.5) |
+| `modelo.ranking.perfis[i]` | `pessoas`, `letalidade` | letalidade do perfil = óbitos / pessoas envolvidas × 100, usada no score |
+
+### 9.3 O que é `valor` em cada insight (`meta.checagens.insights`)
+
+| id | `valor` | id | `valor` |
+|---|---|---|---|
+| I01 | % dos óbitos que são motociclistas | I10 | óbitos na célula dia × hora de pico (só fatais com hora) |
+| I02 | % dos óbitos que são pedestres | I11 | letalidade de madrugada |
+| I03 | % dos óbitos que são ciclistas | I12 | letalidade em rodovia de madrugada |
+| I04 | % dos pedestres mortos com 60+ (denominador inclui os sem idade) | I13 | letalidade no fim de semana (sáb–dom) |
+| I05 | % dos óbitos do sexo masculino | I14 | óbitos em dezembro (soma 2019–2025) |
+| I06 | letalidade em rodovias | I15 | letalidade de atropelamentos |
+| I07 | variação % dos óbitos de motociclistas, 2021 → 2024 | I16 | % dos óbitos em vias de concessionária |
+| I08 | maior nº de óbitos entre municípios (há empate PG/SV = 300) | I17 | nº de sinistros com coordenada válida |
+| I09 | maior letalidade entre municípios | | |
+
+Taxas por categoria excluem "Não informado" (regra 1 da §4). Os percentuais de volume (ex.: I06 `pct_obitos_rodovia`, I16) usam o total, incluindo o "Não informado". O valor encontrado de cada insight, comparado com a referência, está em `reports/fichas_indicadores.md`.
+
+### 9.4 Dados e regras
+
+- **População (`meta.dicionarios.municipio[i].populacao`):** IBGE, Censo Demográfico 2022, SIDRA tabela 4709 (variável 93). A mesma população de 2022 é o denominador de todos os anos (nota em `meta.notas`). Cubatão e Itanhaém têm de fato o mesmo valor no IBGE (112.476).
+- **Coordenadas:** "sem coordenada" (vazia na fonte, `n_sem_coord` = 4.908, 41% em 2025) é contado à parte de "fora do bbox" (`n_fora_bbox` = 348). Nos dois casos, `lat`/`lon` = `null` no `data.js`. Por isso, no mapa, "M sem coordenada" calculado por `lat == null` inclui os fora do bbox (em 2025: 42,2% fora do mapa, sendo 41,3% sem coordenada).
+- **`modo_vitima`:** a regra da §3.4 foi aplicada ao pé da letra. `tipo_veiculo_vitima = NAO DISPONIVEL` (104 pessoas) conta como "não vazio" e vira NAO DISPONIVEL. Conferido: o resultado é igual ao de passar para `modo_transporte_vitima`, e a referência do I01 (711 de 1.776) bate.
+- **`administracao` vazia** na fonte (4 linhas) → NAO DISPONIVEL, como diz a §3.2.
+- **`verao`:** dez–fev ou Sábado de Carnaval (Páscoa − 50 dias) até Quarta-feira de Cinzas (Páscoa − 46), com a Páscoa calculada pelo algoritmo de Meeus.
+- **`faixa_etaria`:** idade fora de 0–120 ou não numérica → NAO DISPONIVEL.
+- **`sinistros`** sai ordenado por data e `id`. `vitimas` sai agregado (15.407 linhas, `sum(n)` = 96.829 pessoas).
+
+### 9.5 Modelo e rankings
+
+- **Base:** 43.908 sinistros de 2019 a 2026 (1.746 fatais, 3,98%). Removidos: 1.046 anteriores a 2019, 16.644 notificações e 838 com `info_incompleta` (194 deles fatais). As contagens estão em `modelo.limitacoes`.
+- **Variáveis:** turno, dia da semana, mês (categórica), verão, tipo de via, município, tipo de sinistro, `env_*` e `qtd_automovel`. Categóricas em one-hot; o SHAP e a importância de cada variável são a soma das suas colunas. Ficaram de fora `administracao` (§7), `qtd_veic_outros` e `qtd_veic_nao_disponivel` (refletem a qualidade do registro), e `hora` (redundante com o turno).
+- **Modelos:** árvore (`max_depth=5`, `min_samples_leaf=200`) e Random Forest (200 árvores, `max_depth=12`, `min_samples_leaf=20`), ambos com `class_weight="balanced"`, limiar 0,5. A matriz de confusão soma as previsões fora da amostra dos 5 folds.
+- **Escolha:** maior ROC-AUC médio → Random Forest (0,827; PR-AUC 0,273 contra linha de base 0,04; recall 0,74; precisão 0,12).
+- **SHAP:** TreeExplainer numa amostra aleatória de 2.000 sinistros (seed 42), em escala de probabilidade do modelo balanceado. Serve para **ordenar** fatores; não é probabilidade real. As frases de `explicacao` usam o sinal do SHAP médio e a taxa real de fatais da categoria. Conferido: rodovia, atropelamento e madrugada **aumentam** o risco, coerente com I06, I11 e I15.
+- **`regras_arvore`:** árvore de profundidade 4 treinada na base inteira. Folhas com n ≥ 200, as 8 de maior taxa real de fatais. Condições do tipo "não Urbana" viram o outro valor ("Rodovia") quando a variável só tem 2 valores na base.
+- **`risco_medio`:** média da probabilidade fora da amostra (out-of-fold) dos sinistros do item que estão na base de treino. Notificações e incompletos não têm risco e não entram nessa média.
+- **Score:** municípios e períodos usam 0,5 × óbitos + 0,3 × letalidade + 0,2 × risco_medio (min-max). Perfis usam 0,6 × óbitos + 0,4 × letalidade por pessoa, porque o modelo é por sinistro e não por pessoa. Perfis com modo ou faixa "Não informado" e perfis sem óbito ficam fora do ranking. Empate no score → desempate por óbitos. Período 2019–2025, notificações incluídas.
+- **Plano B:** com ROC-AUC < 0,65, `status="fraco"`, `metodo_ranking="indicadores"` e pesos 0,6/0,4. Sem `modelo.json`, o 05 exporta `status="ausente"` com listas vazias.
