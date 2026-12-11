@@ -1,0 +1,820 @@
+{
+  "versao_contrato": "1.0",
+  "mock": false,
+  "gerado_em": "2026-12-11T02:01:19",
+  "fonte": "Infosiga-SP — https://dadosabertos.sp.gov.br/dataset/sinistros-infosiga",
+  "cobertura": {
+    "inicio": "2015-01",
+    "fim": "2026-10",
+    "inicio_nao_fatais": 2019,
+    "ano_incompleto": 2026
+  },
+  "anos": [
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "bbox": {
+    "lat_min": -24.4,
+    "lat_max": -23.7,
+    "lon_min": -47.2,
+    "lon_max": -45.9
+  },
+  "dicionarios": {
+    "municipio": [
+      {
+        "codigo": "BERTIOGA",
+        "rotulo": "Bertioga",
+        "cod_ibge": 3506359,
+        "populacao": 64188
+      },
+      {
+        "codigo": "CUBATAO",
+        "rotulo": "Cubatão",
+        "cod_ibge": 3513504,
+        "populacao": 112476
+      },
+      {
+        "codigo": "GUARUJA",
+        "rotulo": "Guarujá",
+        "cod_ibge": 3518701,
+        "populacao": 287634
+      },
+      {
+        "codigo": "ITANHAEM",
+        "rotulo": "Itanhaém",
+        "cod_ibge": 3522109,
+        "populacao": 112476
+      },
+      {
+        "codigo": "MONGAGUA",
+        "rotulo": "Mongaguá",
+        "cod_ibge": 3531100,
+        "populacao": 61951
+      },
+      {
+        "codigo": "PERUIBE",
+        "rotulo": "Peruíbe",
+        "cod_ibge": 3537602,
+        "populacao": 68352
+      },
+      {
+        "codigo": "PRAIA GRANDE",
+        "rotulo": "Praia Grande",
+        "cod_ibge": 3541000,
+        "populacao": 349935
+      },
+      {
+        "codigo": "SANTOS",
+        "rotulo": "Santos",
+        "cod_ibge": 3548500,
+        "populacao": 418608
+      },
+      {
+        "codigo": "SAO VICENTE",
+        "rotulo": "São Vicente",
+        "cod_ibge": 3551009,
+        "populacao": 329911
+      }
+    ],
+    "turno": [
+      {
+        "codigo": "MADRUGADA",
+        "rotulo": "Madrugada (0h–6h)"
+      },
+      {
+        "codigo": "MANHA",
+        "rotulo": "Manhã (6h–12h)"
+      },
+      {
+        "codigo": "TARDE",
+        "rotulo": "Tarde (12h–18h)"
+      },
+      {
+        "codigo": "NOITE",
+        "rotulo": "Noite (18h–24h)"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "tipo_via": [
+      {
+        "codigo": "VIAS URBANAS",
+        "rotulo": "Urbana"
+      },
+      {
+        "codigo": "ESTRADAS E RODOVIAS",
+        "rotulo": "Rodovia"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "tipo_sinistro": [
+      {
+        "codigo": "COLISAO",
+        "rotulo": "Colisão"
+      },
+      {
+        "codigo": "ATROPELAMENTO",
+        "rotulo": "Atropelamento"
+      },
+      {
+        "codigo": "CHOQUE",
+        "rotulo": "Choque"
+      },
+      {
+        "codigo": "OUTROS",
+        "rotulo": "Outros"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "tipo_registro": [
+      {
+        "codigo": "SINISTRO FATAL",
+        "rotulo": "Fatal"
+      },
+      {
+        "codigo": "SINISTRO NAO FATAL",
+        "rotulo": "Não fatal"
+      },
+      {
+        "codigo": "NOTIFICACAO",
+        "rotulo": "Notificação"
+      }
+    ],
+    "gravidade": [
+      {
+        "codigo": "FATAL",
+        "rotulo": "Fatal"
+      },
+      {
+        "codigo": "GRAVE",
+        "rotulo": "Grave"
+      },
+      {
+        "codigo": "LEVE",
+        "rotulo": "Leve"
+      },
+      {
+        "codigo": "ILESO",
+        "rotulo": "Ileso"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "modo_vitima": [
+      {
+        "codigo": "PEDESTRE",
+        "rotulo": "Pedestre"
+      },
+      {
+        "codigo": "MOTOCICLETA",
+        "rotulo": "Motocicleta"
+      },
+      {
+        "codigo": "BICICLETA",
+        "rotulo": "Bicicleta"
+      },
+      {
+        "codigo": "AUTOMOVEL",
+        "rotulo": "Automóvel"
+      },
+      {
+        "codigo": "ONIBUS",
+        "rotulo": "Ônibus"
+      },
+      {
+        "codigo": "CAMINHAO",
+        "rotulo": "Caminhão"
+      },
+      {
+        "codigo": "OUTROS",
+        "rotulo": "Outros"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "sexo": [
+      {
+        "codigo": "MASCULINO",
+        "rotulo": "Masculino"
+      },
+      {
+        "codigo": "FEMININO",
+        "rotulo": "Feminino"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "faixa_etaria": [
+      {
+        "codigo": "0-17",
+        "rotulo": "0–17"
+      },
+      {
+        "codigo": "18-24",
+        "rotulo": "18–24"
+      },
+      {
+        "codigo": "25-34",
+        "rotulo": "25–34"
+      },
+      {
+        "codigo": "35-44",
+        "rotulo": "35–44"
+      },
+      {
+        "codigo": "45-59",
+        "rotulo": "45–59"
+      },
+      {
+        "codigo": "60+",
+        "rotulo": "60 ou mais"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ],
+    "dia_semana": [
+      {
+        "codigo": "SEG",
+        "rotulo": "Seg"
+      },
+      {
+        "codigo": "TER",
+        "rotulo": "Ter"
+      },
+      {
+        "codigo": "QUA",
+        "rotulo": "Qua"
+      },
+      {
+        "codigo": "QUI",
+        "rotulo": "Qui"
+      },
+      {
+        "codigo": "SEX",
+        "rotulo": "Sex"
+      },
+      {
+        "codigo": "SAB",
+        "rotulo": "Sáb"
+      },
+      {
+        "codigo": "DOM",
+        "rotulo": "Dom"
+      }
+    ],
+    "administracao": [
+      {
+        "codigo": "PREFEITURA",
+        "rotulo": "Prefeitura"
+      },
+      {
+        "codigo": "CONCESSIONÁRIA",
+        "rotulo": "Concessionária"
+      },
+      {
+        "codigo": "DER",
+        "rotulo": "DER"
+      },
+      {
+        "codigo": "DNIT",
+        "rotulo": "DNIT"
+      },
+      {
+        "codigo": "ARTESP",
+        "rotulo": "ARTESP"
+      },
+      {
+        "codigo": "NAO DISPONIVEL",
+        "rotulo": "Não informado"
+      }
+    ]
+  },
+  "checagens": {
+    "por_ano": [
+      {
+        "ano": 2015,
+        "sinistros": 272,
+        "obitos": 284,
+        "sinistros_fatais": 272,
+        "sinistros_sem_notificacoes": 272
+      },
+      {
+        "ano": 2016,
+        "sinistros": 277,
+        "obitos": 305,
+        "sinistros_fatais": 277,
+        "sinistros_sem_notificacoes": 277
+      },
+      {
+        "ano": 2017,
+        "sinistros": 249,
+        "obitos": 253,
+        "sinistros_fatais": 249,
+        "sinistros_sem_notificacoes": 249
+      },
+      {
+        "ano": 2018,
+        "sinistros": 248,
+        "obitos": 262,
+        "sinistros_fatais": 248,
+        "sinistros_sem_notificacoes": 248
+      },
+      {
+        "ano": 2019,
+        "sinistros": 7286,
+        "obitos": 255,
+        "sinistros_fatais": 251,
+        "sinistros_sem_notificacoes": 5682
+      },
+      {
+        "ano": 2020,
+        "sinistros": 6411,
+        "obitos": 231,
+        "sinistros_fatais": 220,
+        "sinistros_sem_notificacoes": 5431
+      },
+      {
+        "ano": 2021,
+        "sinistros": 7795,
+        "obitos": 225,
+        "sinistros_fatais": 217,
+        "sinistros_sem_notificacoes": 5973
+      },
+      {
+        "ano": 2022,
+        "sinistros": 8165,
+        "obitos": 230,
+        "sinistros_fatais": 226,
+        "sinistros_sem_notificacoes": 6052
+      },
+      {
+        "ano": 2023,
+        "sinistros": 8753,
+        "obitos": 266,
+        "sinistros_fatais": 251,
+        "sinistros_sem_notificacoes": 6370
+      },
+      {
+        "ano": 2024,
+        "sinistros": 8506,
+        "obitos": 284,
+        "sinistros_fatais": 277,
+        "sinistros_sem_notificacoes": 6064
+      },
+      {
+        "ano": 2025,
+        "sinistros": 9068,
+        "obitos": 285,
+        "sinistros_fatais": 274,
+        "sinistros_sem_notificacoes": 5058
+      },
+      {
+        "ano": 2026,
+        "sinistros": 5406,
+        "obitos": 230,
+        "sinistros_fatais": 224,
+        "sinistros_sem_notificacoes": 4116
+      }
+    ],
+    "insights": [
+      {
+        "id": "I01",
+        "valor": 40.0,
+        "descricao": "% dos óbitos que são motociclistas",
+        "unidade": "%",
+        "detalhes": {
+          "obitos": 711,
+          "total_obitos": 1776,
+          "por_modo": {
+            "PEDESTRE": {
+              "obitos": 479,
+              "pct": 27.0
+            },
+            "MOTOCICLETA": {
+              "obitos": 711,
+              "pct": 40.0
+            },
+            "BICICLETA": {
+              "obitos": 296,
+              "pct": 16.7
+            },
+            "AUTOMOVEL": {
+              "obitos": 200,
+              "pct": 11.3
+            },
+            "ONIBUS": {
+              "obitos": 2,
+              "pct": 0.1
+            },
+            "CAMINHAO": {
+              "obitos": 48,
+              "pct": 2.7
+            },
+            "OUTROS": {
+              "obitos": 3,
+              "pct": 0.2
+            },
+            "NAO DISPONIVEL": {
+              "obitos": 37,
+              "pct": 2.1
+            }
+          }
+        }
+      },
+      {
+        "id": "I02",
+        "valor": 27.0,
+        "descricao": "% dos óbitos que são pedestres",
+        "unidade": "%",
+        "detalhes": {
+          "obitos": 479,
+          "total_obitos": 1776
+        }
+      },
+      {
+        "id": "I03",
+        "valor": 16.7,
+        "descricao": "% dos óbitos que são ciclistas",
+        "unidade": "%",
+        "detalhes": {
+          "obitos": 296,
+          "total_obitos": 1776,
+          "pct_automovel": 11.3
+        }
+      },
+      {
+        "id": "I04",
+        "valor": 35.5,
+        "descricao": "% dos pedestres mortos com 60 anos ou mais",
+        "unidade": "%",
+        "detalhes": {
+          "pedestres_60_mais": 170,
+          "pedestres_mortos": 479,
+          "pedestres_sem_idade": 99
+        }
+      },
+      {
+        "id": "I05",
+        "valor": 83.0,
+        "descricao": "% dos óbitos do sexo masculino",
+        "unidade": "%",
+        "detalhes": {
+          "MASCULINO": 1474,
+          "FEMININO": 298,
+          "NAO DISPONIVEL": 4
+        }
+      },
+      {
+        "id": "I06",
+        "valor": 8.1,
+        "descricao": "Letalidade em rodovias (óbitos por 100 sinistros)",
+        "unidade": "óbitos/100 sinistros",
+        "detalhes": {
+          "letalidade_urbana": 1.8,
+          "razao_rodovia_urbana": 4.4,
+          "pct_sinistros_rodovia": 17.5,
+          "pct_obitos_rodovia": 45.0,
+          "excluidos_nao_informado": 135
+        }
+      },
+      {
+        "id": "I07",
+        "valor": 76.3,
+        "descricao": "Variação % dos óbitos de motociclistas, 2021 → 2024",
+        "unidade": "%",
+        "detalhes": {
+          "obitos_por_ano": {
+            "2015": 284,
+            "2016": 305,
+            "2017": 253,
+            "2018": 262,
+            "2019": 255,
+            "2020": 231,
+            "2021": 225,
+            "2022": 230,
+            "2023": 266,
+            "2024": 284,
+            "2025": 285,
+            "2026": 230
+          },
+          "obitos_moto_por_ano": {
+            "2015": 92,
+            "2016": 102,
+            "2017": 105,
+            "2018": 94,
+            "2019": 91,
+            "2020": 95,
+            "2021": 76,
+            "2022": 79,
+            "2023": 114,
+            "2024": 134,
+            "2025": 122,
+            "2026": 107
+          },
+          "ano_incompleto": 2026
+        }
+      },
+      {
+        "id": "I08",
+        "valor": 300,
+        "descricao": "Maior nº de óbitos entre os municípios",
+        "unidade": "óbitos",
+        "detalhes": {
+          "obitos_por_municipio": {
+            "SAO VICENTE": 300,
+            "PRAIA GRANDE": 300,
+            "SANTOS": 272,
+            "GUARUJA": 216,
+            "CUBATAO": 194,
+            "ITANHAEM": 175,
+            "BERTIOGA": 143,
+            "PERUIBE": 107,
+            "MONGAGUA": 69
+          }
+        }
+      },
+      {
+        "id": "I09",
+        "valor": 6.6,
+        "descricao": "Maior letalidade entre os municípios",
+        "unidade": "óbitos/100 sinistros",
+        "detalhes": {
+          "municipio_maior": "ITANHAEM",
+          "municipio_menor": "SANTOS",
+          "letalidade_por_municipio": {
+            "ITANHAEM": 6.6,
+            "PERUIBE": 5.7,
+            "BERTIOGA": 4.8,
+            "MONGAGUA": 4.7,
+            "CUBATAO": 4.7,
+            "PRAIA GRANDE": 3.1,
+            "SAO VICENTE": 3.0,
+            "GUARUJA": 2.4,
+            "SANTOS": 1.9
+          }
+        }
+      },
+      {
+        "id": "I10",
+        "valor": 26,
+        "descricao": "Óbitos na célula dia × hora de pico",
+        "unidade": "óbitos",
+        "detalhes": {
+          "picos": [
+            {
+              "dia_semana": "SAB",
+              "hora": 19,
+              "obitos": 26
+            },
+            {
+              "dia_semana": "SAB",
+              "hora": 5,
+              "obitos": 24
+            },
+            {
+              "dia_semana": "DOM",
+              "hora": 19,
+              "obitos": 24
+            },
+            {
+              "dia_semana": "SAB",
+              "hora": 18,
+              "obitos": 24
+            },
+            {
+              "dia_semana": "SAB",
+              "hora": 22,
+              "obitos": 22
+            }
+          ],
+          "sem_hora_excluidos": 85
+        }
+      },
+      {
+        "id": "I11",
+        "valor": 7.1,
+        "descricao": "Letalidade de madrugada",
+        "unidade": "óbitos/100 sinistros",
+        "detalhes": {
+          "letalidade_por_turno": {
+            "MADRUGADA": 7.1,
+            "MANHA": 2.3,
+            "NOITE": 3.6,
+            "TARDE": 2.1
+          },
+          "razao_madrugada_tarde": 3.4,
+          "excluidos_nao_informado": 85
+        }
+      },
+      {
+        "id": "I12",
+        "valor": 15.3,
+        "descricao": "Letalidade em rodovia de madrugada",
+        "unidade": "óbitos/100 sinistros",
+        "detalhes": {
+          "matriz": [
+            {
+              "tipo_via": "ESTRADAS E RODOVIAS",
+              "turno": "MADRUGADA",
+              "sinistros": 1153,
+              "obitos": 176,
+              "letalidade": 15.3
+            },
+            {
+              "tipo_via": "ESTRADAS E RODOVIAS",
+              "turno": "MANHA",
+              "sinistros": 2612,
+              "obitos": 147,
+              "letalidade": 5.6
+            },
+            {
+              "tipo_via": "ESTRADAS E RODOVIAS",
+              "turno": "NOITE",
+              "sinistros": 3076,
+              "obitos": 317,
+              "letalidade": 10.3
+            },
+            {
+              "tipo_via": "ESTRADAS E RODOVIAS",
+              "turno": "TARDE",
+              "sinistros": 2977,
+              "obitos": 154,
+              "letalidade": 5.2
+            },
+            {
+              "tipo_via": "VIAS URBANAS",
+              "turno": "MADRUGADA",
+              "sinistros": 3827,
+              "obitos": 147,
+              "letalidade": 3.8
+            },
+            {
+              "tipo_via": "VIAS URBANAS",
+              "turno": "MANHA",
+              "sinistros": 12167,
+              "obitos": 174,
+              "letalidade": 1.4
+            },
+            {
+              "tipo_via": "VIAS URBANAS",
+              "turno": "NOITE",
+              "sinistros": 13762,
+              "obitos": 261,
+              "letalidade": 1.9
+            },
+            {
+              "tipo_via": "VIAS URBANAS",
+              "turno": "TARDE",
+              "sinistros": 16232,
+              "obitos": 220,
+              "letalidade": 1.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "I13",
+        "valor": 3.8,
+        "descricao": "Letalidade no fim de semana (sáb–dom)",
+        "unidade": "óbitos/100 sinistros",
+        "detalhes": {
+          "letalidade_dias_uteis": 2.9
+        }
+      },
+      {
+        "id": "I14",
+        "valor": 204,
+        "descricao": "Óbitos em dezembro (soma 2019–2025)",
+        "unidade": "óbitos",
+        "detalhes": {
+          "media_outros_meses": 143.0,
+          "obitos_por_mes": {
+            "Jan": 123,
+            "Fev": 129,
+            "Mar": 149,
+            "Abr": 131,
+            "Mai": 157,
+            "Jun": 143,
+            "Jul": 162,
+            "Ago": 140,
+            "Set": 159,
+            "Out": 150,
+            "Nov": 129,
+            "Dez": 204
+          },
+          "letalidade_verao": 3.1,
+          "letalidade_resto": 3.2
+        }
+      },
+      {
+        "id": "I15",
+        "valor": 9.9,
+        "descricao": "Letalidade de atropelamentos",
+        "unidade": "óbitos/100 sinistros",
+        "detalhes": {
+          "letalidade_por_tipo": {
+            "ATROPELAMENTO": 9.9,
+            "CHOQUE": 7.2,
+            "COLISAO": 2.6,
+            "OUTROS": 1.7
+          },
+          "letalidade_por_envolvido": {
+            "env_pedestre": 9.9,
+            "env_bicicleta": 9.1,
+            "env_pesado": 10.0,
+            "env_moto": 3.1
+          },
+          "letalidade_geral": 3.2
+        }
+      },
+      {
+        "id": "I16",
+        "valor": 43.0,
+        "descricao": "% dos óbitos em vias de concessionária",
+        "unidade": "%",
+        "detalhes": {
+          "pct_sinistros": 8.0,
+          "obitos": 764,
+          "letalidade": 17.0,
+          "letalidade_por_administracao": {
+            "ARTESP": 0.0,
+            "CONCESSIONÁRIA": 17.0,
+            "DER": 0.5,
+            "DNIT": 0.0,
+            "PREFEITURA": 1.9
+          },
+          "obitos_nao_informado": 139
+        }
+      },
+      {
+        "id": "I17",
+        "valor": 51675,
+        "descricao": "Sinistros com coordenada válida (no mapa)",
+        "unidade": "sinistros",
+        "detalhes": {
+          "fora_do_mapa": 4309,
+          "sem_coordenada": 4001,
+          "fora_bbox": 308,
+          "pct_sem_coord_por_ano": {
+            "2019": 0.3,
+            "2020": 0.6,
+            "2021": 0.6,
+            "2022": 0.6,
+            "2023": 0.7,
+            "2024": 0.5,
+            "2025": 41.3
+          }
+        }
+      }
+    ],
+    "filtros_insights": {
+      "ano_inicio": 2019,
+      "ano_fim": 2025,
+      "municipio": null,
+      "incluir_notificacoes": true
+    }
+  },
+  "qualidade": {
+    "pct_coord_validas": 91.6,
+    "n_sem_hora": 158,
+    "n_sem_coord": 4908,
+    "n_fora_bbox": 348,
+    "n_sem_pessoas": 15547,
+    "pct_sem_coord_2025": 41.3
+  },
+  "notas": [
+    "Antes de 2019 o Infosiga registra apenas sinistros fatais; não fatais só a partir de 2019.",
+    "2026 vai só até 10/2026: compare com o mesmo período do ano anterior.",
+    "Em 2025, 41% dos sinistros não têm coordenada: o mapa mostra só parte deles.",
+    "Notificações (NOTIFICACAO) quase nunca têm pessoas associadas: contam como sinistros, mas não aparecem nos gráficos de vítimas.",
+    "Categorias \"Não informado\" ficam fora das taxas (letalidade, % fatais): nos registros fatais elas são muito mais frequentes, o que distorce a taxa.",
+    "Coordenadas fora da área da RMBS (bbox) foram descartadas.",
+    "População: IBGE, Censo Demográfico 2022 (SIDRA, tabela 4709). A mesma população de 2022 é usada como denominador de todos os anos."
+  ]
+}
