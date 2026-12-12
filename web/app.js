@@ -203,7 +203,7 @@ function renderPanorama(S, V) {
 
   // Destaques
   var fr = gerarDestaques(ins, f, "panorama"), rp = riscoMotoAuto(V);
-  if (rp && fr.length > 1) fr.splice(1, 0, "Por pessoa, a moto é o meio motorizado mais perigoso: morrem <b>" + fmtDec(rp.moto) + " a cada 100 motociclistas</b> envolvidos em sinistros, contra " + fmtDec(rp.auto) + " a cada 100 ocupantes de automóvel (<b>" + fmtDec(rp.razao) + "× mais</b>).");
+  if (rp && fr.length > 1) fr.splice(1, 0, "Comparada ao automóvel, a moto é muito mais perigosa: morrem <b>" + fmtDec(rp.moto) + " a cada 100 motociclistas</b> envolvidos em sinistros, contra " + fmtDec(rp.auto) + " a cada 100 ocupantes de automóvel (<b>" + fmtDec(rp.razao) + "× mais</b>).");
   el("destaques").innerHTML = fr.map(function (t) { return "<li>" + t + "</li>"; }).join("");
 
   // Óbitos por município (I08) — cartões selecionáveis em grade

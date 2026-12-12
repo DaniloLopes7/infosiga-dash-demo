@@ -186,12 +186,22 @@ function montarContexto() {
   celulas.sort(function (a, b) { return b.letalidade - a.letalidade; });
   ctx.I12 = celulas[0] || null;
   // óbitos a cada 100 pessoas envolvidas, por meio de transporte (todas as gravidades da base de pessoas)
-  var env = {}, mortos = {};
-  V.forEach(function (i) { var m = VC.modo_vitima[i]; env[m] = (env[m] || 0) + VC.n[i]; if (VC.gravidade[i] === IDX.fatal) mortos[m] = (mortos[m] || 0) + VC.n[i]; });
+  var env = {}, mortos = {}, graves = {};
+  V.forEach(function (i) {
+    var m = VC.modo_vitima[i]; env[m] = (env[m] || 0) + VC.n[i];
+    if (VC.gravidade[i] === IDX.fatal) mortos[m] = (mortos[m] || 0) + VC.n[i];
+    if (VC.gravidade[i] === IDX.grave) graves[m] = (graves[m] || 0) + VC.n[i];
+  });
   ctx.porPessoa = {};
-  Object.keys(env).forEach(function (m) { ctx.porPessoa[m] = { envolvidos: env[m], obitos: mortos[m] || 0, taxa: env[m] ? (mortos[m] || 0) / env[m] * 100 : null }; });
+  Object.keys(env).forEach(function (m) {
+    var o = mortos[m] || 0, g = graves[m] || 0;
+    ctx.porPessoa[m] = { envolvidos: env[m], obitos: o, graves: g, taxa: env[m] ? o / env[m] * 100 : null, taxaFG: env[m] ? (o + g) / env[m] * 100 : null };
+  });
+  // medida por sinistro para ciclistas (por pessoa não é confiável): letalidade dos sinistros com bicicleta
+  var lb = ctx.valido ? letalidadeSe(S, function (i) { return SC.env_bicicleta[i] === 1; }) : null;
+  ctx.letBici = lb && lb.sinistros >= MIN_SIN_FRASE ? lb.letalidade : null;
   var pm = ctx.porPessoa[IDX.moto], pa = ctx.porPessoa[IDX.automovel];
-  ctx.motoVsAuto = pm && pa && pm.envolvidos >= 300 && pa.envolvidos >= 300 && pm.obitos >= 10 && pa.obitos >= 5 && pa.taxa ? { moto: pm.taxa, auto: pa.taxa, razao: pm.taxa / pa.taxa } : null;
+  ctx.motoVsAuto = pm && pa && pm.envolvidos >= 300 && pa.envolvidos >= 300 && pm.obitos >= 10 && pa.obitos >= 5 && pa.taxa ? { moto: pm.taxa, auto: pa.taxa, razao: pm.taxa / pa.taxa, razaoFG: pa.taxaFG ? pm.taxaFG / pa.taxaFG : null } : null;
   // parcela dos sinistros e dos óbitos em sinistros com moto
   var sMoto = letalidadeSe(S, function (i) { return SC.env_moto[i] === 1; });
   ctx.motoSin = { pct_sinistros: S.length ? sMoto.sinistros / S.length * 100 : null, pct_obitos: ctx.obitos ? sMoto.obitos / ctx.obitos * 100 : null, letalidade: sMoto.letalidade };
@@ -298,7 +308,7 @@ function secResumo(ctx, num, s) {
   else A.push("Foram <b>" + fmtNum(ind.total_obitos) + " óbitos</b> no trânsito" + esc(ctx.sufixo) + ".");
   if (!ctx.poucasVitimas) {
     A.push("<b>Motociclistas são " + fmtPct(ins.I01) + " dos mortos</b>; pedestres, " + fmtPct(ins.I02) + "; ciclistas, " + fmtPct(ins.I03) + (ins.I03 > ins.I03_auto ? " — mais do que ocupantes de automóvel (" + fmtPct(ins.I03_auto) + ")" : "") + ". Juntos, os usuários mais vulneráveis (a pé, de moto ou de bicicleta) somam <b>" + fmtPct((ins.I01 || 0) + (ins.I02 || 0) + (ins.I03 || 0)) + "</b> das mortes.");
-    if (ctx.motoVsAuto) A.push("Por pessoa, a moto é o meio motorizado mais perigoso: a cada 100 motociclistas envolvidos em sinistros, <b>" + fmtDec(ctx.motoVsAuto.moto) + " morreram</b>, contra " + fmtDec(ctx.motoVsAuto.auto) + " a cada 100 ocupantes de automóvel (<b>" + fmtDec(ctx.motoVsAuto.razao) + "× mais</b>).");
+    if (ctx.motoVsAuto) A.push("Comparada ao automóvel, a moto é muito mais perigosa: a cada 100 motociclistas envolvidos em sinistros, <b>" + fmtDec(ctx.motoVsAuto.moto) + " morreram</b>, contra " + fmtDec(ctx.motoVsAuto.auto) + " a cada 100 ocupantes de automóvel (<b>" + fmtDec(ctx.motoVsAuto.razao) + "× mais</b>).");
     if (ctx.okI04) A.push("<b>" + fmtPct(ins.I04) + " dos pedestres mortos tinham 60 anos ou mais</b>" + (ctx.idosoMaiorFaixa ? ", a faixa etária com mais mortes entre quem anda a pé" : "") + ".");
   }
   if (ctx.valido && !ctx.poucos) {
@@ -498,10 +508,22 @@ function secVitimas(ctx, num, s) {
     .map(function (m) { var r = ctx.porPessoa[m]; return r && r.envolvidos >= 300 ? { idx: m, r: r } : null; }).filter(Boolean)
     .sort(function (a, b) { return b.r.taxa - a.r.taxa; });
   if (risco.length >= 2) {
-    var maxR = risco[0].r.taxa || 1;
-    html += bloco("Risco por pessoa: óbitos a cada 100 envolvidos", "quem corre mais risco de morrer quando se envolve num sinistro · todas as gravidades",
-      barras(risco.map(function (x) { return { rotulo: rotPessoa(x.idx), valor: x.r.taxa, texto: fmtDec(x.r.taxa) + "  (" + fmtNum(x.r.obitos) + " de " + fmtNum(x.r.envolvidos) + ")", cor: corPorValor(x.r.taxa, maxR) }; }), { max: maxR, largo: true, valLargo: true }) +
-      '<p class="nota">Ciclistas não aparecem aqui porque os feridos de bicicleta raramente são registrados como ciclistas, o que tornaria a taxa artificialmente perto de 100%. Grupos com menos de 300 envolvidos também ficam de fora. Pessoas ilesas nem sempre são registradas, então as taxas reais tendem a ser um pouco menores.</p>');
+    risco.sort(function (a, b) { return b.r.taxaFG - a.r.taxaFG; });
+    html += bloco("Risco por pessoa: a cada 100 envolvidos em sinistros", "quantos morrem e quantos morrem ou ficam gravemente feridos · ordenado pela segunda coluna",
+      '<table class="tab"><thead><tr><th>Quem</th><th class="n">Envolvidos</th><th class="n">Morrem</th><th class="n">Morrem ou ficam<br>gravemente feridos</th></tr></thead><tbody>' +
+      risco.map(function (x) { return "<tr><td>" + esc(rotPessoa(x.idx)) + '</td><td class="n">' + fmtNum(x.r.envolvidos) + '</td><td class="n">' + fmtDec(x.r.taxa) + '</td><td class="n"><b>' + fmtDec(x.r.taxaFG) + "</b></td></tr>"; }).join("") +
+      "</tbody></table>" +
+      '<p class="nota">Ciclistas não entram nesta tabela: no Infosiga, feridos de bicicleta quase nunca são registrados como ciclistas, e a taxa ficaria artificialmente perto de 100%. Grupos com menos de 300 envolvidos também ficam de fora. Pessoas ilesas nem sempre são registradas, então as taxas reais tendem a ser um pouco menores.</p>');
+    var L = [], rp = ctx.porPessoa[IDX.pedestre], rm = ctx.porPessoa[IDX.moto];
+    var iCam = DADOS.meta.dicionarios.modo_vitima.map(function (d) { return d.codigo; }).indexOf("CAMINHAO"), rc = ctx.porPessoa[iCam];
+    var okP = rp && rp.envolvidos >= 300, okM = rm && rm.envolvidos >= 300, okC = rc && rc.envolvidos >= 300;
+    if (okP || ctx.letBici !== null) L.push("<b>Quem está a pé ou de bicicleta é o mais exposto.</b>" + (okP ? " Morrem " + fmtDec(rp.taxa) + " a cada 100 pedestres envolvidos." : "") +
+      (ctx.letBici !== null ? " Para ciclistas não dá para fazer a conta por pessoa, mas a medida por sinistro aponta o mesmo: sinistros com bicicleta têm letalidade " + fmtDec(ctx.letBici) + ", contra " + fmtDec(ctx.ind.letalidade) + " na média." : ""));
+    var motoTopoFG = okM && risco.every(function (x) { return x.idx === IDX.pedestre || x.r.taxaFG <= rm.taxaFG; });
+    if (ctx.motoVsAuto) L.push((motoTopoFG ? "<b>Entre quem está num veículo, o motociclista é quem mais morre ou se fere gravemente.</b> " : "") + "O motociclista morre " + fmtDec(ctx.motoVsAuto.razao) + "× mais que o ocupante de automóvel" +
+      (ctx.motoVsAuto.razaoFG ? " e, somando os feridos graves, " + fmtDec(ctx.motoVsAuto.razaoFG) + "× mais" : "") + ".");
+    if (okC && okM && rc.taxa >= rm.taxa * 0.85) L.push("Ocupantes de caminhão têm uma taxa de morte " + (rc.taxa > rm.taxa ? "um pouco maior que" : "parecida com") + " a dos motociclistas (" + fmtDec(rc.taxa) + " contra " + fmtDec(rm.taxa) + " a cada 100), mas são um grupo pequeno (" + fmtNum(rc.obitos) + " óbitos em " + fmtNum(rc.envolvidos) + " envolvidos) e ficam gravemente feridos com muito menos frequência (" + fmtDec(rc.taxaFG) + " contra " + fmtDec(rm.taxaFG) + " a cada 100).");
+    if (L.length) html += leitura(L, "Como ler o risco por pessoa");
   }
 
   var faixa = vitimasPor(V, "faixa_etaria", g), sexo = vitimasPor(V, "sexo", g);
