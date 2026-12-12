@@ -45,6 +45,10 @@ function esc(s) {
 }
 function $(id) { return document.getElementById(id); }
 function rotSemHora(campo, idx) { return decodificar(campo, idx).split(" (")[0]; }
+/** Rótulo da vítima pelo meio de transporte ("Motociclistas", não "Motocicleta"). */
+var PESSOA = { PEDESTRE: "Pedestres", MOTOCICLETA: "Motociclistas", BICICLETA: "Ciclistas", AUTOMOVEL: "Ocupantes de automóvel", ONIBUS: "Ocupantes de ônibus", CAMINHAO: "Ocupantes de caminhão", OUTROS: "Outros veículos", "NAO DISPONIVEL": "Não informado" };
+function rotPessoa(idx) { var d = DADOS.meta.dicionarios.modo_vitima[idx]; return d ? (PESSOA[d.codigo] || d.rotulo) : "Não informado"; }
+function rotPessoaMin(idx) { var t = rotPessoa(idx); return t === "Não informado" ? t : t.toLowerCase(); }
 function anoCompleto() { var c = DADOS.meta.cobertura || {}; return c.ano_incompleto ? c.ano_incompleto - 1 : DADOS.meta.anos[DADOS.meta.anos.length - 1]; }
 function mesFim() { return parseInt(String((DADOS.meta.cobertura || {}).fim || "-12").split("-")[1], 10) || 12; }
 function anoIncompleto() { return (DADOS.meta.cobertura || {}).ano_incompleto || null; }
@@ -95,7 +99,7 @@ function barras(itens, opts) {
   opts = opts || {};
   if (!itens.length) return '<div class="poucos">Sem registros neste recorte.</div>';
   var max = opts.max || Math.max.apply(null, itens.map(function (x) { return x.valor || 0; })) || 1;
-  return '<div class="barras' + (opts.largo ? " rot-largo" : "") + '">' + itens.map(function (x) {
+  return '<div class="barras' + (opts.largo ? " rot-largo" : "") + (opts.valLargo ? " val-largo" : "") + '">' + itens.map(function (x) {
     var w = Math.max(0, Math.min(100, (x.valor || 0) / max * 100));
     return '<div class="linha' + (x.realce ? " realce" : "") + (x.cinza ? " cinza" : "") + '"><span class="rot">' + esc(x.rotulo) + "</span>" +
       '<div class="trilho"><div style="width:' + w.toFixed(1) + "%;" + (x.cor && !x.cinza ? "background:" + x.cor : "") + '"></div></div>' +
@@ -176,9 +180,28 @@ function montarContexto() {
   // bases mínimas para afirmar um padrão em frases (evita "87% de 8 casos")
   var ped = vitimasPor(V, "faixa_etaria", [IDX.fatal], function (i) { return VC.modo_vitima[i] === IDX.pedestre; });
   ctx.okI04 = ins.I04 !== null && ped.total >= MIN_OBITOS;
+  var maiorFaixa = Object.keys(ped.mapa).filter(function (k) { return +k !== IDX.nd.faixa_etaria; }).sort(function (a, b) { return ped.mapa[b] - ped.mapa[a]; })[0];
+  ctx.idosoMaiorFaixa = +maiorFaixa === IDX.idoso;
   var celulas = ctx.valido ? matrizViaTurno(S).celulas.filter(function (c) { return c.sinistros >= MIN_SIN_FRASE && c.obitos >= 5; }) : [];
   celulas.sort(function (a, b) { return b.letalidade - a.letalidade; });
   ctx.I12 = celulas[0] || null;
+  // óbitos a cada 100 pessoas envolvidas, por meio de transporte (todas as gravidades da base de pessoas)
+  var env = {}, mortos = {};
+  V.forEach(function (i) { var m = VC.modo_vitima[i]; env[m] = (env[m] || 0) + VC.n[i]; if (VC.gravidade[i] === IDX.fatal) mortos[m] = (mortos[m] || 0) + VC.n[i]; });
+  ctx.porPessoa = {};
+  Object.keys(env).forEach(function (m) { ctx.porPessoa[m] = { envolvidos: env[m], obitos: mortos[m] || 0, taxa: env[m] ? (mortos[m] || 0) / env[m] * 100 : null }; });
+  var pm = ctx.porPessoa[IDX.moto], pa = ctx.porPessoa[IDX.automovel];
+  ctx.motoVsAuto = pm && pa && pm.envolvidos >= 300 && pa.envolvidos >= 300 && pm.obitos >= 10 && pa.obitos >= 5 && pa.taxa ? { moto: pm.taxa, auto: pa.taxa, razao: pm.taxa / pa.taxa } : null;
+  // parcela dos sinistros e dos óbitos em sinistros com moto
+  var sMoto = letalidadeSe(S, function (i) { return SC.env_moto[i] === 1; });
+  ctx.motoSin = { pct_sinistros: S.length ? sMoto.sinistros / S.length * 100 : null, pct_obitos: ctx.obitos ? sMoto.obitos / ctx.obitos * 100 : null, letalidade: sMoto.letalidade };
+  // pico dia × hora só com base suficiente; fim de semana à noite
+  var gr = heatmapHoraDia(S), totH = 0, fdsNoite = 0;
+  gr.forEach(function (l, d) { l.forEach(function (v, h) { totH += v; if (d >= 5 && (h < 6 || h >= 18)) fdsNoite += v; }); });
+  ctx.obitosComHora = totH;
+  ctx.okPico = totH >= 150 && ins.I10;
+  ctx.pctFdsNoite = totH >= 150 ? fdsNoite / totH * 100 : null;
+  // municípios: parcela de sinistros em rodovia
   ctx.okConc = !!(ins.I16 && ins.I16.obitos >= 5 && ins.I16.pct_sinistros !== null && ins.I16.pct_sinistros / 100 * S.length >= MIN_SIN_FRASE);
   return ctx;
 }
@@ -224,10 +247,12 @@ function htmlCapa(ctx) {
 function destaquesCapa(ctx) {
   var ins = ctx.ins, L = [];
   if (!ctx.poucasVitimas) {
-    L.push("<b>" + fmtPct(ins.I01) + "</b> das vítimas fatais estavam de moto; " + fmtPct(ins.I02) + " a pé e " + fmtPct(ins.I03) + " de bicicleta.");
+    L.push("<b>" + fmtPct(ins.I01) + "</b> dos mortos estavam de moto; " + fmtPct(ins.I02) + " a pé e " + fmtPct(ins.I03) + " de bicicleta.");
+    if (ctx.motoVsAuto) L.push("Para quem está numa moto, o risco de morrer num sinistro é <b>" + fmtDec(ctx.motoVsAuto.razao) + "×</b> o de quem está num automóvel.");
     if (ctx.okI04) L.push("<b>" + fmtPct(ins.I04) + "</b> dos pedestres mortos tinham 60 anos ou mais.");
   }
-  if (ctx.valido && !ctx.poucos && ctx.c.tipo_via === null && ins.I06 && ins.I06.razao) L.push("Em rodovia, um sinistro é <b>" + fmtDec(ins.I06.razao) + "× mais letal</b> que em via urbana.");
+  if (L.length >= 3) L = L.slice(0, 3);
+  else if (ctx.valido && !ctx.poucos && ctx.c.tipo_via === null && ins.I06 && ins.I06.razao) L.push("Em rodovia, um sinistro é <b>" + fmtDec(ins.I06.razao) + "× mais letal</b> que em via urbana.");
   else if (ctx.valido && !ctx.poucos && ins.I11 && ins.I11.madrugada && ins.I11.tarde) L.push("De madrugada, a letalidade é <b>" + fmtDec(ins.I11.madrugada / ins.I11.tarde) + "×</b> a da tarde.");
   if (!L.length) return "";
   return '<div class="capa-destaques"><p class="t">Destaques desta edição</p><ul>' + L.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div>";
@@ -273,7 +298,8 @@ function secResumo(ctx, num, s) {
   else A.push("Foram <b>" + fmtNum(ind.total_obitos) + " óbitos</b> no trânsito" + esc(ctx.sufixo) + ".");
   if (!ctx.poucasVitimas) {
     A.push("<b>Motociclistas são " + fmtPct(ins.I01) + " dos mortos</b>; pedestres, " + fmtPct(ins.I02) + "; ciclistas, " + fmtPct(ins.I03) + (ins.I03 > ins.I03_auto ? " — mais do que ocupantes de automóvel (" + fmtPct(ins.I03_auto) + ")" : "") + ". Juntos, os usuários mais vulneráveis (a pé, de moto ou de bicicleta) somam <b>" + fmtPct((ins.I01 || 0) + (ins.I02 || 0) + (ins.I03 || 0)) + "</b> das mortes.");
-    if (ctx.okI04) A.push("<b>" + fmtPct(ins.I04) + " dos pedestres mortos tinham 60 anos ou mais.</b> Os idosos são o grupo mais exposto entre quem anda a pé.");
+    if (ctx.motoVsAuto) A.push("Por pessoa, a moto é o meio motorizado mais perigoso: a cada 100 motociclistas envolvidos em sinistros, <b>" + fmtDec(ctx.motoVsAuto.moto) + " morreram</b>, contra " + fmtDec(ctx.motoVsAuto.auto) + " a cada 100 ocupantes de automóvel (<b>" + fmtDec(ctx.motoVsAuto.razao) + "× mais</b>).");
+    if (ctx.okI04) A.push("<b>" + fmtPct(ins.I04) + " dos pedestres mortos tinham 60 anos ou mais</b>" + (ctx.idosoMaiorFaixa ? ", a faixa etária com mais mortes entre quem anda a pé" : "") + ".");
   }
   if (ctx.valido && !ctx.poucos) {
     if (ctx.c.tipo_via === null && ins.I06 && ins.I06.razao) A.push("Um sinistro em <b>rodovia é " + fmtDec(ins.I06.razao) + "× mais letal</b> que em via urbana (" + fmtDec(ins.I06.rodovia) + " contra " + fmtDec(ins.I06.urbana) + " óbitos por 100 sinistros). As rodovias têm " + fmtPct(ins.I06.pct_sinistros_rodovia) + " dos sinistros, mas " + fmtPct(ins.I06.pct_obitos_rodovia) + " das mortes.");
@@ -287,8 +313,8 @@ function secResumo(ctx, num, s) {
   // Pontos de atenção (hipóteses)
   var P = [];
   if (ctx.valido && !ctx.poucos && ctx.I12) P.push("<b>" + esc(decodificar("tipo_via", ctx.I12.via)) + " + " + esc(rotSemHora("turno", ctx.I12.turno).toLowerCase()) + "</b> é a combinação mais letal entre as que têm pelo menos " + MIN_SIN_FRASE + " sinistros: " + fmtDec(ctx.I12.letalidade) + " óbitos a cada 100 sinistros (" + fmtNum(ctx.I12.sinistros) + " sinistros).");
-  if (!ctx.poucos && ins.I10) P.push("O horário com mais mortes é <b>" + DIAS_LONGO[ins.I10.d] + ", das " + ins.I10.h + "h às " + (ins.I10.h + 1) + "h</b> (" + fmtNum(ins.I10.v) + " óbitos no período).");
-  if (ctx.valido && !ctx.poucos && ctx.okConc) P.push("Vias administradas por <b>concessionárias</b> concentram " + fmtPct(ins.I16.pct_obitos) + " dos óbitos com apenas " + fmtPct(ins.I16.pct_sinistros) + " dos sinistros — uma hipótese a investigar com os responsáveis por essas vias.");
+  if (!ctx.poucos && ctx.okPico) P.push("O horário com mais mortes é <b>" + DIAS_LONGO[ins.I10.d] + ", das " + ins.I10.h + "h às " + (ins.I10.h + 1) + "h</b> (" + fmtNum(ins.I10.v) + " óbitos no período).");
+  if (ctx.valido && !ctx.poucos && ctx.okConc) P.push("Vias administradas por <b>concessionárias</b> concentram " + fmtPct(ins.I16.pct_obitos) + " dos óbitos com apenas " + fmtPct(ins.I16.pct_sinistros) + " dos sinistros. Como essas vias são rodovias, boa parte da diferença vem do tipo de via; a gestão em si é uma hipótese a investigar, não uma conclusão.");
   var M = DADOS.modelo;
   if (M && M.status !== "ausente" && M.ranking && M.ranking.municipios && M.ranking.municipios.length && c.municipio === null) {
     var t = M.ranking.municipios[0];
@@ -311,6 +337,7 @@ function secGuia(ctx, num, s) {
     "<dt>Óbito</dt><dd>Pessoa que morreu em decorrência do sinistro (no local ou depois, conforme o registro do Infosiga).</dd>" +
     "<dt>Sinistro fatal</dt><dd>Sinistro com pelo menos uma morte.</dd>" +
     "<dt>Letalidade</dt><dd><b>Óbitos a cada 100 sinistros.</b> Mede a gravidade: quanto maior, mais chance de um sinistro terminar em morte. É a melhor medida para comparar lugares, horários e tipos de via de tamanhos diferentes.</dd>" +
+    "<dt>Risco por pessoa</dt><dd><b>Óbitos a cada 100 pessoas envolvidas</b> em sinistros, por meio de transporte. Responde “quem corre mais risco de morrer”. É diferente da letalidade, que é medida por sinistro.</dd>" +
     "<dt>Óbitos por 100 mil hab.</dt><dd>Taxa que leva em conta o tamanho da população (Censo IBGE 2022). Permite comparar municípios grandes e pequenos.</dd>" +
     "<dt>Notificação</dt><dd>Registro simplificado, quase sempre sem dados das vítimas. Conta como sinistro, mas não aparece nos gráficos de vítimas.</dd>" +
     "<dt>“Não informado”</dt><dd>Campo vazio no registro. Aparece em cinza nas contagens e fica fora das taxas, para não distorcer a comparação.</dd>" +
@@ -347,7 +374,7 @@ function secEvolucao(ctx, num, s) {
   var legenda = '<div class="legenda"><span><i style="background:#b20000"></i>período do boletim</span><span><i style="background:#c3cbd1"></i>demais anos</span>' + (inc ? '<span><i style="background:repeating-linear-gradient(45deg,#c3cbd1,#c3cbd1 2px,#e3e7ea 2px,#e3e7ea 4px)"></i>' + inc + " incompleto (até " + MESES_C[mesFim() - 1].toLowerCase() + ")</span>" : "") + "</div>";
   var html = cabSecao(num, s);
   html += explica("Número de óbitos e de sinistros registrados em cada ano, com os mesmos filtros de recorte do boletim (município, tipo de via, notificações).",
-    "Compare a altura das colunas. As vermelhas são os anos do período escolhido. Uma coluna listrada indica ano incompleto: não compare com anos inteiros.");
+    "Compare a altura das colunas. As vermelhas são os anos do período escolhido; a listrada é um ano incompleto. Os <b>óbitos</b> são o indicador mais estável: o número de sinistros registrados também muda com a forma de registrar.");
   html += '<div class="duas-col">' +
     bloco("Óbitos por ano", ctx.recorteCurto + (ctx.via ? " · vias: " + esc(ctx.via.toLowerCase()) : "") + " · todos os anos", colunas("obitos", function () { return true; })) +
     bloco("Sinistros por ano", "desde " + inicioNaoFatais() + " (antes só há registros fatais)", colunas("sinistros", function (x) { return x.ano >= inicioNaoFatais(); })) +
@@ -367,7 +394,7 @@ function secEvolucao(ctx, num, s) {
   if (completos.length >= 2) {
     var a = completos[0], b = completos[completos.length - 1];
     var d = a.obitos ? (b.obitos - a.obitos) / a.obitos * 100 : null;
-    P.push("Entre " + a.ano + " e " + b.ano + ", os óbitos " + (d === null ? "variaram" : Math.abs(d) < 0.5 ? "ficaram estáveis" : (d > 0 ? "<b>subiram " + fmtDec(d) + "%</b>" : "<b>caíram " + fmtDec(-d) + "%</b>")) + " (de " + fmtNum(a.obitos) + " para " + fmtNum(b.obitos) + ").");
+    P.push("Entre " + a.ano + " e " + b.ano + ", os óbitos " + (d === null ? "variaram" : Math.abs(d) < 0.5 ? "ficaram estáveis" : (d > 0 ? "<b>subiram " + fmtDec(d) + "%</b>" : "<b>caíram " + fmtDec(-d) + "%</b>")) + " (de " + fmtNum(a.obitos) + " para " + fmtNum(b.obitos) + "). Comparar só o primeiro e o último ano pode esconder oscilações no meio do caminho: veja as colunas.");
     var pico = completos.slice().sort(function (x, y) { return y.obitos - x.obitos; })[0], vale = completos.slice().sort(function (x, y) { return x.obitos - y.obitos; })[0];
     P.push("O ano com mais mortes foi <b>" + pico.ano + "</b> (" + fmtNum(pico.obitos) + "); o com menos, " + vale.ano + " (" + fmtNum(vale.obitos) + ").");
     if (moto[a.ano] && moto[b.ano] !== undefined && moto[a.ano] >= 10) {
@@ -400,14 +427,14 @@ function secMunicipios(ctx, num, s) {
   var html = cabSecao(num, s);
   html += explica("Óbitos, letalidade e taxa por habitante de cada um dos 9 municípios, no mesmo período e com os mesmos filtros (exceto o de município, para permitir a comparação).",
     "O <b>volume</b> (óbitos) depende do tamanho da cidade. Para comparar cidades diferentes, olhe a <b>letalidade</b> (gravidade de cada sinistro) e a <b>taxa por 100 mil habitantes</b> (risco para a população).");
-  var selo = { critico: '<span class="selo critico">crítico</span>', atencao: '<span class="selo atencao">atenção</span>', ok: '<span class="selo ok">abaixo da média</span>' };
+  var selo = { critico: '<span class="selo critico">muito acima</span>', atencao: '<span class="selo atencao">acima</span>', ok: '<span class="selo ok">abaixo</span>' };
   html += bloco("Quadro comparativo", "ordenado por número de óbitos" + (ctx.c.municipio !== null ? " · em destaque: " + esc(ctx.recorte) : ""),
-    '<table class="tab"><thead><tr><th>Município</th><th class="n">Sinistros</th><th class="n">Óbitos</th><th class="n">Letalidade</th><th class="n">Óbitos/100 mil hab./ano</th><th>Situação</th></tr></thead><tbody>' +
+    '<table class="tab"><thead><tr><th>Município</th><th class="n">Sinistros</th><th class="n">Óbitos</th><th class="n">Letalidade</th><th class="n">Óbitos/100 mil hab./ano</th><th>Letalidade vs. RMBS</th></tr></thead><tbody>' +
     porOb.map(function (x) {
       return '<tr' + (x.m === ctx.c.municipio ? ' class="realce"' : "") + "><td>" + esc(dic[x.m].rotulo) + '</td><td class="n">' + (ctx.valido ? fmtNum(x.sinistros) : "—") + '</td><td class="n">' + fmtNum(x.obitos) + '</td><td class="n">' + (ctx.valido ? fmtDec(x.letalidade) : "—") + '</td><td class="n">' + (x.taxa !== null ? fmtDec(x.taxa) : "—") + "</td><td>" + (x.status ? selo[x.status] : "—") + "</td></tr>";
     }).join("") +
     '<tr><td><b>RMBS</b></td><td class="n"><b>' + (ctx.valido ? fmtNum(SR.length) : "—") + '</b></td><td class="n"><b>' + fmtNum(obR) + '</b></td><td class="n"><b>' + (ctx.valido ? fmtDec(letR) : "—") + '</b></td><td class="n"><b>' + (populacaoDe(fBase) ? fmtDec(obR / ctx.nAnos / populacaoDe(fBase) * 100000) : "—") + "</b></td><td></td></tr>" +
-    '</tbody></table><p class="nota">Situação: <b>crítico</b> = letalidade pelo menos 1,5× a média da RMBS; <b>atenção</b> = acima da média; municípios com menos de ' + MIN_SIN + " sinistros ficam sem classificação. A taxa por habitante usa a população do Censo 2022 e é uma média anual" + (ctx.incluiIncompleto ? " (o ano incompleto puxa a média para baixo)" : "") + ".</p>");
+    '</tbody></table><p class="nota">Letalidade vs. RMBS: <b>muito acima</b> = pelo menos 1,5× a média da região; <b>acima</b> = acima da média; <b>abaixo</b> = abaixo da média. Letalidade baixa <b>não</b> quer dizer trânsito seguro: um município pode ter sinistros menos graves e, ainda assim, muitas mortes (veja a taxa por habitante). Municípios com menos de ' + MIN_SIN + " sinistros ficam sem classificação. A taxa por habitante usa a população do Censo 2022 e é uma média anual" + (ctx.incluiIncompleto ? " (o ano incompleto puxa a média para baixo)" : "") + ".</p>");
 
   var porTaxa = linhas.filter(function (x) { return x.taxa !== null; }).sort(function (a, b) { return b.taxa - a.taxa; });
   var maxT = porTaxa.length ? porTaxa[0].taxa : 1;
@@ -433,7 +460,16 @@ function secMunicipios(ctx, num, s) {
   }
   if (porTaxa.length) P.push("Considerando a população, o maior risco está em <b>" + esc(dic[porTaxa[0].m].rotulo) + "</b> (" + fmtDec(porTaxa[0].taxa) + " óbitos por 100 mil habitantes ao ano) e o menor em " + esc(dic[porTaxa[porTaxa.length - 1].m].rotulo) + " (" + fmtDec(porTaxa[porTaxa.length - 1].taxa) + ").");
   var crit = linhas.filter(function (x) { return x.status === "critico"; });
-  if (crit.length) P.push("Com letalidade crítica (≥ 1,5× a média regional de " + fmtDec(letR) + "): <b>" + crit.map(function (x) { return esc(dic[x.m].rotulo); }).join(", ") + "</b>. Municípios do litoral sul têm mais trechos de rodovia, onde os sinistros são mais graves.");
+  if (crit.length) {
+    var frase = "Letalidade muito acima da média regional (" + fmtDec(letR) + "): <b>" + crit.map(function (x) { return esc(dic[x.m].rotulo); }).join(", ") + "</b>.";
+    if (ctx.c.tipo_via === null && IDX.rodovia >= 0) {
+      var pRod = function (S) { return S.length ? S.filter(function (i) { return SC.tipo_via[i] === IDX.rodovia; }).length / S.length * 100 : null; };
+      var critS = sinistrosDe(fBase).filter(function (i) { return crit.some(function (x) { return x.m === SC.municipio[i]; }); });
+      var pc = pRod(critS), pr = pRod(SR);
+      if (pc !== null && pr !== null) frase += pc > pr * 1.2 ? " Nesses municípios, " + fmtPct(pc) + " dos sinistros acontecem em rodovia, contra " + fmtPct(pr) + " na RMBS: o peso das rodovias ajuda a explicar a letalidade maior." : " A parcela de sinistros em rodovia nesses municípios (" + fmtPct(pc) + ") é parecida com a da RMBS (" + fmtPct(pr) + "), então o tipo de via não explica sozinho a diferença.";
+    }
+    P.push(frase);
+  }
   if (ctx.c.municipio !== null) {
     var sel = linhas[ctx.c.municipio], pos = porOb.indexOf(sel) + 1;
     P.push(esc(dic[sel.m].rotulo) + " ocupa a <b>" + pos + "ª posição</b> em número de óbitos entre os 9 municípios" + (sel.taxa !== null ? ", com " + fmtDec(sel.taxa) + " óbitos por 100 mil habitantes ao ano" : "") + ".");
@@ -450,11 +486,23 @@ function secVitimas(ctx, num, s) {
     "Cada barra mostra a parcela do total de " + base + ". “Não informado” aparece em cinza. Registros do tipo notificação quase nunca trazem dados de vítimas e não entram aqui.");
   var modo = vitimasPor(V, "modo_vitima", g), tot = modo.total;
   if (tot < MIN_OBITOS) html += poucos();
+  if (ctx.c.gravidade_vitima !== "fatal") html += alerta("<b>Cuidado com ciclistas nesta base:</b> no registro do Infosiga, feridos que estavam de bicicleta quase nunca são identificados como ciclistas (só os mortos são). Por isso, com feridos graves incluídos, a parcela de ciclistas aparece <b>menor</b> do que é na realidade.");
   var itens = Object.keys(modo.mapa).map(function (k) { return { idx: +k, n: modo.mapa[k] }; }).sort(function (a, b) { return b.n - a.n; });
   var maxM = itens.length ? itens[0].n : 1;
   html += bloco("Por meio de transporte", "parcela dos " + fmtNum(tot) + " " + base, barras(itens.map(function (x) {
-    return { rotulo: decodificar("modo_vitima", x.idx), valor: x.n, texto: fmtPct(tot ? x.n / tot * 100 : null) + " · " + fmtNum(x.n), cor: corPorValor(x.n, maxM), cinza: x.idx === IDX.nd.modo_vitima };
-  }), { max: maxM }));
+    return { rotulo: rotPessoa(x.idx), valor: x.n, texto: fmtPct(tot ? x.n / tot * 100 : null) + " · " + fmtNum(x.n), cor: corPorValor(x.n, maxM), cinza: x.idx === IDX.nd.modo_vitima };
+  }), { max: maxM, largo: true }));
+
+  // risco por pessoa envolvida (sem ciclistas: feridos de bicicleta não são registrados como ciclistas)
+  var risco = [IDX.pedestre, IDX.moto].concat(DADOS.meta.dicionarios.modo_vitima.map(function (d, i) { return d.codigo === "CAMINHAO" || d.codigo === "AUTOMOVEL" || d.codigo === "ONIBUS" ? i : -1; }).filter(function (i) { return i >= 0; }))
+    .map(function (m) { var r = ctx.porPessoa[m]; return r && r.envolvidos >= 300 ? { idx: m, r: r } : null; }).filter(Boolean)
+    .sort(function (a, b) { return b.r.taxa - a.r.taxa; });
+  if (risco.length >= 2) {
+    var maxR = risco[0].r.taxa || 1;
+    html += bloco("Risco por pessoa: óbitos a cada 100 envolvidos", "quem corre mais risco de morrer quando se envolve num sinistro · todas as gravidades",
+      barras(risco.map(function (x) { return { rotulo: rotPessoa(x.idx), valor: x.r.taxa, texto: fmtDec(x.r.taxa) + "  (" + fmtNum(x.r.obitos) + " de " + fmtNum(x.r.envolvidos) + ")", cor: corPorValor(x.r.taxa, maxR) }; }), { max: maxR, largo: true, valLargo: true }) +
+      '<p class="nota">Ciclistas não aparecem aqui porque os feridos de bicicleta raramente são registrados como ciclistas, o que tornaria a taxa artificialmente perto de 100%. Grupos com menos de 300 envolvidos também ficam de fora. Pessoas ilesas nem sempre são registradas, então as taxas reais tendem a ser um pouco menores.</p>');
+  }
 
   var faixa = vitimasPor(V, "faixa_etaria", g), sexo = vitimasPor(V, "sexo", g);
   var nF = DADOS.meta.dicionarios.faixa_etaria.length, maxF = 1;
@@ -483,11 +531,12 @@ function secVitimas(ctx, num, s) {
 
   var P = [];
   if (tot >= MIN_OBITOS && itens.length) {
-    P.push("O grupo com mais " + base + " é o de <b>" + esc(decodificar("modo_vitima", itens[0].idx).toLowerCase()) + "s</b>: " + fmtPct(itens[0].n / tot * 100) + " do total" + (itens[1] ? ", seguido por " + esc(decodificar("modo_vitima", itens[1].idx).toLowerCase()) + "s (" + fmtPct(itens[1].n / tot * 100) + ")" : "") + ".");
+    P.push("O grupo com mais " + base + " é o de <b>" + esc(rotPessoaMin(itens[0].idx)) + "</b>: " + fmtPct(itens[0].n / tot * 100) + " do total" + (itens[1] ? ", seguido por " + esc(rotPessoaMin(itens[1].idx)) + " (" + fmtPct(itens[1].n / tot * 100) + ")" : "") + ".");
+    if (ctx.motoVsAuto) P.push("Não é só volume: <b>por pessoa</b>, morrem " + fmtDec(ctx.motoVsAuto.moto) + " a cada 100 motociclistas envolvidos em sinistros, contra " + fmtDec(ctx.motoVsAuto.auto) + " a cada 100 ocupantes de automóvel (" + fmtDec(ctx.motoVsAuto.razao) + "×). Quem está a pé corre um risco ainda maior" + (ctx.porPessoa[IDX.pedestre] && ctx.porPessoa[IDX.pedestre].envolvidos >= 300 ? " (" + fmtDec(ctx.porPessoa[IDX.pedestre].taxa) + " a cada 100)" : "") + ".");
     var vuln = (modo.mapa[IDX.moto] || 0) + (modo.mapa[IDX.pedestre] || 0) + (modo.mapa[IDX.bicicleta] || 0);
-    P.push("Pedestres, motociclistas e ciclistas — que não têm a proteção de uma carroceria — somam <b>" + fmtPct(vuln / tot * 100) + "</b>. Ciclistas (" + fmtPct((modo.mapa[IDX.bicicleta] || 0) / tot * 100) + ") " + ((modo.mapa[IDX.bicicleta] || 0) > (modo.mapa[IDX.automovel] || 0) ? "superam os" : "ficam abaixo dos") + " ocupantes de automóvel (" + fmtPct((modo.mapa[IDX.automovel] || 0) / tot * 100) + "), uma característica marcante da Baixada Santista.");
+    P.push("Pedestres, motociclistas e ciclistas — que não têm a proteção de uma carroceria — somam <b>" + fmtPct(vuln / tot * 100) + "</b>. Ciclistas (" + fmtPct((modo.mapa[IDX.bicicleta] || 0) / tot * 100) + ") " + ((modo.mapa[IDX.bicicleta] || 0) > (modo.mapa[IDX.automovel] || 0) ? "superam os" : "ficam abaixo dos") + " ocupantes de automóvel (" + fmtPct((modo.mapa[IDX.automovel] || 0) / tot * 100) + ")" + (ctx.c.gravidade_vitima === "fatal" && (modo.mapa[IDX.bicicleta] || 0) > (modo.mapa[IDX.automovel] || 0) ? ", um traço marcante da Baixada Santista, onde a bicicleta é muito usada" : "") + ".");
     if (sexo.total) P.push("<b>" + fmtPct((sexo.mapa[IDX.masculino] || 0) / sexo.total * 100) + "</b> das vítimas são homens.");
-    if (ped.total >= MIN_OBITOS) P.push("Entre os pedestres, <b>" + fmtPct((ped.mapa[IDX.idoso] || 0) / ped.total * 100) + " tinham 60 anos ou mais</b>" + ((ped.mapa[IDX.nd.faixa_etaria] || 0) ? " (" + fmtNum(ped.mapa[IDX.nd.faixa_etaria]) + " sem idade informada)" : "") + ". Travessias mais curtas, tempo de semáforo adequado e iluminação ajudam esse público.");
+    if (ped.total >= MIN_OBITOS) P.push("Entre os pedestres, <b>" + fmtPct((ped.mapa[IDX.idoso] || 0) / ped.total * 100) + " tinham 60 anos ou mais</b>" + ((ped.mapa[IDX.nd.faixa_etaria] || 0) ? " (" + fmtNum(ped.mapa[IDX.nd.faixa_etaria]) + " sem idade informada)" : "") + ". Os dados não mostram a causa, mas medidas usuais para esse público são travessias mais curtas, mais tempo de semáforo para pedestres e boa iluminação.");
   }
   html += leitura(P);
   return html;
@@ -498,7 +547,7 @@ function secOnde(ctx, num, s) {
   var S = ctx.S, ins = ctx.ins;
   var html = cabSecao(num, s);
   html += explica("Gravidade dos sinistros conforme o tipo de via e quem a administra, e um mapa com a concentração dos registros.",
-    "Nas barras, compare a <b>letalidade</b>: quanto maior, mais grave é cada sinistro naquele tipo de via. No mapa, as áreas mais escuras têm mais sinistros e os pontos vermelhos são sinistros fatais.");
+    "Nas barras, compare a <b>letalidade</b>: quanto maior, mais grave é cada sinistro naquele tipo de via. Nos mapas de calor, quanto mais <b>escura e vermelha</b> a mancha, mais registros naquele lugar; amarelo-claro indica poucos.");
   if (ctx.valido && ctx.c.tipo_via === null) {
     var r = ins.I06;
     html += '<div class="compara"><div class="lado-c forte"><span class="n">' + fmtDec(r.rodovia) + '</span><span class="r">Rodovias</span><span class="e">óbitos/100 sinistros</span></div>' +
@@ -513,82 +562,213 @@ function secOnde(ctx, num, s) {
     bloco("Óbitos por administração da via", "quem é responsável pela via", admOb.html) +
     (ctx.valido ? bloco("Letalidade por administração", "óbitos/100 sinistros", adm.html) : "") + "</div>";
 
-  html += bloco("Onde se concentram os sinistros", "cada quadradinho soma os sinistros com coordenada; pontos vermelhos = sinistros fatais", '<img class="mapa-dens" alt="Mapa de concentração dos sinistros" src="' + mapaDensidade(S) + '">' +
-    '<div class="legenda"><span><i style="background:#dfe5ea"></i>poucos sinistros</span><span><i style="background:#3f4f5a"></i>muitos sinistros</span><span><i style="background:#b20000;border-radius:50%"></i>sinistro fatal</span></div>');
-  var notaMapa = fmtNum(ins.I17.no_mapa) + " sinistros no mapa · " + fmtNum(ins.I17.sem_coord) + " sem coordenada válida.";
-  if (ctx.inclui2025) notaMapa += " <b>Em 2025, 41% dos sinistros não têm coordenada</b>: o mapa mostra só parte deles.";
-  html += '<p class="nota">' + notaMapa + " Mapa esquemático, sem ruas ao fundo: a forma do litoral aparece pelos próprios registros. O enquadramento cobre 99% dos pontos; registros isolados nas bordas podem ficar de fora.</p>";
+  // mapas de calor
+  var ptsTodos = [], ptsMortes = [], obMapa = 0;
+  S.forEach(function (i) {
+    if (SC.lat[i] === null) return;
+    ptsTodos.push({ lon: SC.lon[i], lat: SC.lat[i], peso: 1 });
+    if (SC.fatal[i] === 1 && SC.n_obitos[i] > 0) { ptsMortes.push({ lon: SC.lon[i], lat: SC.lat[i], peso: SC.n_obitos[i] }); obMapa += SC.n_obitos[i]; }
+  });
+  var legendaCalor = '<div class="legenda-calor"><span>menos</span><i></i><span>mais</span></div>';
+  var notaMapa = fmtNum(ins.I17.no_mapa) + " sinistros com coordenada · " + fmtNum(ins.I17.sem_coord) + " sem coordenada válida (fora do mapa).";
+  if (ctx.inclui2025) notaMapa += " <b>Em 2025, 41% dos sinistros não têm coordenada</b>: os mapas mostram só parte deles.";
+  if (ctx.valido) html += bloco("Onde se concentram os sinistros", "todos os sinistros com coordenada", '<img class="mapa-calor" alt="Mapa de calor dos sinistros" src="' + mapaCalor(ptsTodos, { municipio: ctx.c.municipio }) + '">' + legendaCalor);
+  if (obMapa >= 10) {
+    var crit = obMapa >= MIN_OBITOS ? pontosCriticos(S, 3) : [];
+    html += bloco("Onde se concentram as mortes", "sinistros fatais, pesados pelo número de óbitos" + (crit.length ? " · círculos numerados: áreas de ~1 km com mais óbitos" : ""),
+      '<img class="mapa-calor" alt="Mapa de calor dos óbitos" src="' + mapaCalor(ptsMortes, { municipio: ctx.c.municipio, destaques: crit }) + '">' + legendaCalor +
+      (crit.length ? '<ol class="criticos">' + crit.map(function (x) { return "<li><b>" + esc(decodificar("municipio", x.municipio)) + "</b> — " + fmtNum(x.n) + " óbitos numa área de cerca de 1 km (perto de " + fmtDec(Math.abs(x.lat), 3) + "° S, " + fmtDec(Math.abs(x.lon), 3) + "° O)</li>"; }).join("") + "</ol>" : ""));
+  } else html += poucos("Poucos óbitos com coordenada neste recorte para desenhar o mapa de mortes.");
+  html += '<p class="nota">' + notaMapa + " As manchas são suavizadas (raio de cerca de 1 km) para mostrar áreas, não endereços exatos.</p>";
 
   var P = [];
-  if (ctx.valido && !ctx.poucos && ctx.c.tipo_via === null && ins.I06.razao) P.push("Nas rodovias, cada sinistro é <b>" + fmtDec(ins.I06.razao) + "× mais letal</b> que nas vias urbanas. Elas concentram " + fmtPct(ins.I06.pct_sinistros_rodovia) + " dos sinistros, mas <b>" + fmtPct(ins.I06.pct_obitos_rodovia) + " das mortes</b>. Velocidades mais altas explicam boa parte dessa diferença.");
-  if (ctx.valido && !ctx.poucos && ctx.okConc) P.push("Vias de <b>concessionárias</b> (rodovias pedagiadas) têm " + fmtPct(ins.I16.pct_sinistros) + " dos sinistros e " + fmtPct(ins.I16.pct_obitos) + " dos óbitos (letalidade " + fmtDec(ins.I16.letalidade) + "). É uma hipótese a investigar com os responsáveis, não uma conclusão.");
+  if (ctx.valido && !ctx.poucos && ctx.c.tipo_via === null && ins.I06.razao) P.push("Nas rodovias, cada sinistro é <b>" + fmtDec(ins.I06.razao) + "× mais letal</b> que nas vias urbanas. Elas concentram " + fmtPct(ins.I06.pct_sinistros_rodovia) + " dos sinistros, mas <b>" + fmtPct(ins.I06.pct_obitos_rodovia) + " das mortes</b>. Velocidades maiores são a explicação mais provável, mas o Infosiga não registra a velocidade: é uma hipótese, não algo que os dados comprovem.");
+  if (ctx.valido && !ctx.poucos && ctx.okConc) P.push("Vias de <b>concessionárias</b> (rodovias concedidas) têm " + fmtPct(ins.I16.pct_sinistros) + " dos sinistros e " + fmtPct(ins.I16.pct_obitos) + " dos óbitos (letalidade " + fmtDec(ins.I16.letalidade) + "). Como são rodovias, grande parte disso reflete o tipo de via; não dá para atribuir a diferença à gestão sem um estudo específico.");
   if (ctx.poucos) P.push("Poucos casos neste recorte para afirmar um padrão.");
   html += leitura(P);
   return html;
 }
 
-/** Mapa de densidade em canvas, devolvido como imagem (imprime bem em qualquer navegador). */
-function mapaDensidade(S) {
-  var bb = DADOS.meta.bbox || { lat_min: -24.4, lat_max: -23.7, lon_min: -47.2, lon_max: -45.9 };
-  var pts = [];
-  for (var k = 0; k < S.length; k++) { var i = S[k]; if (SC.lat[i] !== null && SC.lon[i] !== null) pts.push(i); }
-  // recorta a área aos pontos (com folga), para municípios isolados ficarem grandes
-  var la0 = bb.lat_max, la1 = bb.lat_min, lo0 = bb.lon_max, lo1 = bb.lon_min;
-  if (pts.length) {
-    var las = pts.map(function (i) { return SC.lat[i]; }).sort(function (a, b) { return a - b; });
-    var los = pts.map(function (i) { return SC.lon[i]; }).sort(function (a, b) { return a - b; });
-    var q = function (l, p) { return l[Math.min(l.length - 1, Math.max(0, Math.round((l.length - 1) * p)))]; };
-    la0 = q(las, 0.005); la1 = q(las, 0.995); lo0 = q(los, 0.005); lo1 = q(los, 0.995);
+// ======================================================================
+// MAPA DE CALOR (canvas → imagem), com limites municipais do IBGE ao fundo
+// ======================================================================
+var CENTROS_MUN = null;   // mediana das coordenadas de cada município (todos os anos), para posicionar os rótulos
+
+function centrosMunicipios() {
+  if (CENTROS_MUN) return CENTROS_MUN;
+  var l = {};
+  for (var i = 0; i < DADOS.sinistros.n; i++) {
+    if (SC.lat[i] === null) continue;
+    var m = SC.municipio[i]; (l[m] = l[m] || { la: [], lo: [] }); l[m].la.push(SC.lat[i]); l[m].lo.push(SC.lon[i]);
   }
-  if (!pts.length) { la0 = bb.lat_min; la1 = bb.lat_max; lo0 = bb.lon_min; lo1 = bb.lon_max; }
-  var padLa = Math.max(0.01, (la1 - la0) * 0.06), padLo = Math.max(0.01, (lo1 - lo0) * 0.06);
-  la0 -= padLa; la1 += padLa; lo0 -= padLo; lo1 += padLo;
-  var coslat = Math.cos(((la0 + la1) / 2) * Math.PI / 180);
-  var W = 1600, H = Math.round(W * (la1 - la0) / ((lo1 - lo0) * coslat));
-  H = Math.max(500, Math.min(1100, H));
+  CENTROS_MUN = {};
+  Object.keys(l).forEach(function (m) {
+    var a = l[m].la.sort(function (x, y) { return x - y; }), o = l[m].lo.sort(function (x, y) { return x - y; });
+    CENTROS_MUN[m] = [o[o.length >> 1], a[a.length >> 1]];
+  });
+  return CENTROS_MUN;
+}
+
+function geoMunicipio(idx) {
+  if (!window.RMBS_GEO) return null;
+  var cod = DADOS.meta.dicionarios.municipio[idx] && DADOS.meta.dicionarios.municipio[idx].cod_ibge;
+  return window.RMBS_GEO.municipios.filter(function (g) { return g.cod === cod; })[0] || null;
+}
+
+/** Enquadramento: o município escolhido ou os 9 da RMBS (pelos limites do IBGE). */
+function enquadramento(municipio) {
+  var bb = DADOS.meta.bbox || { lat_min: -24.4, lat_max: -23.7, lon_min: -47.2, lon_max: -45.9 };
+  var e = { lo0: Infinity, lo1: -Infinity, la0: Infinity, la1: -Infinity };
+  var geos = window.RMBS_GEO ? (municipio !== null ? [geoMunicipio(municipio)] : window.RMBS_GEO.municipios.filter(function (g) { return g.rmbs; })) : [];
+  geos.forEach(function (g) {
+    if (!g) return;
+    g.aneis.forEach(function (r) { r.forEach(function (p) { e.lo0 = Math.min(e.lo0, p[0]); e.lo1 = Math.max(e.lo1, p[0]); e.la0 = Math.min(e.la0, p[1]); e.la1 = Math.max(e.la1, p[1]); }); });
+  });
+  if (!isFinite(e.lo0)) e = { lo0: bb.lon_min, lo1: bb.lon_max, la0: bb.lat_min, la1: bb.lat_max };
+  var pLo = (e.lo1 - e.lo0) * 0.04, pLa = (e.la1 - e.la0) * 0.06;
+  return { lo0: e.lo0 - pLo, lo1: e.lo1 + pLo, la0: e.la0 - pLa, la1: e.la1 + pLa };
+}
+
+/** Paleta do calor: amarelo-claro → laranja → vermelho Fatec → vinho. */
+var PALETA_CALOR = null;
+function paletaCalor() {
+  if (PALETA_CALOR) return PALETA_CALOR;
+  var c = document.createElement("canvas"); c.width = 256; c.height = 1;
+  var x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0.0, "#fff3c4"); g.addColorStop(0.3, "#fdc65a"); g.addColorStop(0.55, "#f07c2e");
+  g.addColorStop(0.78, "#c8140c"); g.addColorStop(1.0, "#5a0000");
+  x.fillStyle = g; x.fillRect(0, 0, 256, 1);
+  PALETA_CALOR = x.getImageData(0, 0, 256, 1).data;
+  return PALETA_CALOR;
+}
+
+/**
+ * pontos: [{lon, lat, peso}]. opts: {municipio, destaques: [{lon, lat, n}]}
+ * Devolve dataURL PNG.
+ */
+function mapaCalor(pontos, opts) {
+  opts = opts || {};
+  var mun = opts.municipio === undefined ? null : opts.municipio;
+  var E = enquadramento(mun);
+  var coslat = Math.cos(((E.la0 + E.la1) / 2) * Math.PI / 180);
+  var W = 1800, H = Math.round(W * (E.la1 - E.la0) / ((E.lo1 - E.lo0) * coslat));
+  H = Math.max(520, Math.min(1500, H));
   var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   var cx = cv.getContext("2d");
-  cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, W, H);
-  function px(i) { return [(SC.lon[i] - lo0) / (lo1 - lo0) * W, (la1 - SC.lat[i]) / (la1 - la0) * H]; }
-  var cel = 12, nx = Math.ceil(W / cel), ny = Math.ceil(H / cel), grade = new Float32Array(nx * ny), max = 0;
-  pts.forEach(function (i) {
-    var p = px(i);
-    if (p[0] < 0 || p[0] >= W || p[1] < 0 || p[1] >= H) return;   // pontos isolados fora do recorte do mapa
-    var gx = Math.floor(p[0] / cel), gy = Math.floor(p[1] / cel);
-    grade[gy * nx + gx]++; if (grade[gy * nx + gx] > max) max = grade[gy * nx + gx];
-  });
-  var lmax = Math.log(1 + max) || 1;
-  for (var gy = 0; gy < ny; gy++) for (var gx = 0; gx < nx; gx++) {
-    var v = grade[gy * nx + gx]; if (!v) continue;
-    var t = Math.log(1 + v) / lmax;
-    // de cinza-azulado claro (#dfe5ea) a grafite (#3f4f5a)
-    var r = Math.round(223 + (63 - 223) * t), g = Math.round(229 + (79 - 229) * t), b = Math.round(234 + (90 - 234) * t);
-    cx.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
-    cx.fillRect(gx * cel, gy * cel, cel - 1, cel - 1);
+  function P(lon, lat) { return [(lon - E.lo0) / (E.lo1 - E.lo0) * W, (E.la1 - lat) / (E.la1 - E.la0) * H]; }
+  var kmPx = W / ((E.lo1 - E.lo0) * 111.32 * coslat);
+
+  // fundo: mar, municípios vizinhos, RMBS
+  cx.fillStyle = window.RMBS_GEO ? "#dde7ee" : "#ffffff"; cx.fillRect(0, 0, W, H);
+  function caminho(g) {
+    cx.beginPath();
+    g.aneis.forEach(function (r) { r.forEach(function (p, k) { var q = P(p[0], p[1]); if (k) cx.lineTo(q[0], q[1]); else cx.moveTo(q[0], q[1]); }); cx.closePath(); });
   }
-  // fatais
-  cx.fillStyle = "rgba(178,0,0,0.85)"; cx.strokeStyle = "#ffffff"; cx.lineWidth = 1.2;
-  pts.forEach(function (i) { if (SC.fatal[i] !== 1) return; var p = px(i); cx.beginPath(); cx.arc(p[0], p[1], 4.2, 0, Math.PI * 2); cx.fill(); cx.stroke(); });
-  // rótulos dos municípios na mediana dos pontos
-  var porMun = {};
-  pts.forEach(function (i) { (porMun[SC.municipio[i]] = porMun[SC.municipio[i]] || []).push(i); });
-  cx.font = "600 26px 'Inter Tight', Arial, sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
-  Object.keys(porMun).forEach(function (m) {
-    var l = porMun[m]; if (l.length < 15) return;
-    var la = l.map(function (i) { return SC.lat[i]; }).sort(function (a, b) { return a - b; }), lo = l.map(function (i) { return SC.lon[i]; }).sort(function (a, b) { return a - b; });
-    var x = (lo[l.length >> 1] - lo0) / (lo1 - lo0) * W, y = (la1 - la[l.length >> 1]) / (la1 - la0) * H - 34;
-    var txt = decodificar("municipio", +m);
-    cx.lineWidth = 7; cx.strokeStyle = "rgba(255,255,255,0.92)"; cx.strokeText(txt, x, y);
-    cx.fillStyle = "#1f2a30"; cx.fillText(txt, x, y);
+  var geos = window.RMBS_GEO ? window.RMBS_GEO.municipios : [];
+  geos.forEach(function (g) { if (g.rmbs) return; caminho(g); cx.fillStyle = "#eceae4"; cx.fill("evenodd"); cx.strokeStyle = "#d3d0c8"; cx.lineWidth = 1.2; cx.stroke(); });
+  geos.forEach(function (g) { if (!g.rmbs) return; caminho(g); cx.fillStyle = "#fbfaf7"; cx.fill("evenodd"); });
+
+  // calor: soma em células pequenas → mancha suave por célula → colorização pela intensidade
+  var raio = Math.max(9, Math.min(34, kmPx * 0.9)), cel = Math.max(2, raio / 3);
+  var bins = {};
+  pontos.forEach(function (p) {
+    var q = P(p.lon, p.lat); if (q[0] < -raio || q[0] > W + raio || q[1] < -raio || q[1] > H + raio) return;
+    var k = Math.floor(q[0] / cel) + "|" + Math.floor(q[1] / cel);
+    bins[k] = (bins[k] || 0) + (p.peso || 1);
   });
-  // escala aproximada (10 km)
-  var kmPx = W / ((lo1 - lo0) * 111.32 * coslat), bar = 10 * kmPx;
-  if (bar < W * 0.4) {
-    cx.fillStyle = "#1f2a30"; cx.fillRect(30, H - 40, bar, 6);
-    cx.font = "600 22px 'Inter Tight', Arial, sans-serif"; cx.textAlign = "left"; cx.fillText("10 km", 30, H - 60);
+  var vals = Object.keys(bins).map(function (k) { return bins[k]; }).sort(function (a, b) { return a - b; });
+  if (vals.length) {
+    var ref = Math.max(1, vals[Math.floor((vals.length - 1) * 0.985)]);
+    var tpl = document.createElement("canvas"); tpl.width = tpl.height = Math.ceil(raio * 2);
+    var tx = tpl.getContext("2d"), rg = tx.createRadialGradient(raio, raio, 0, raio, raio, raio);
+    rg.addColorStop(0, "rgba(0,0,0,1)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    tx.fillStyle = rg; tx.fillRect(0, 0, tpl.width, tpl.height);
+    var hc = document.createElement("canvas"); hc.width = W; hc.height = H;
+    var hx = hc.getContext("2d");
+    Object.keys(bins).forEach(function (k) {
+      var p = k.split("|");
+      hx.globalAlpha = Math.min(1, Math.max(0.06, bins[k] / ref));
+      hx.drawImage(tpl, (+p[0] + 0.5) * cel - raio, (+p[1] + 0.5) * cel - raio);
+    });
+    var img = hx.getImageData(0, 0, W, H), d = img.data, pal = paletaCalor();
+    for (var i = 0; i < d.length; i += 4) {
+      var a = d[i + 3]; if (a < 6) { d[i + 3] = 0; continue; }
+      d[i] = pal[a * 4]; d[i + 1] = pal[a * 4 + 1]; d[i + 2] = pal[a * 4 + 2];
+      d[i + 3] = Math.min(235, 70 + a * 0.75);
+    }
+    hx.putImageData(img, 0, 0);
+    cx.drawImage(hc, 0, 0);
   }
-  cx.textAlign = "right"; cx.font = "600 22px 'Inter Tight', Arial, sans-serif"; cx.fillStyle = "#5f6b73"; cx.fillText("N ↑", W - 30, 40);
+
+  // limites da RMBS por cima do calor
+  var gSel = mun !== null ? geoMunicipio(mun) : null;
+  geos.forEach(function (g) {
+    if (!g.rmbs) return; caminho(g);
+    cx.strokeStyle = g === gSel ? "#3f4f5a" : "rgba(63,79,90,0.55)"; cx.lineWidth = g === gSel ? 3 : 1.6; cx.stroke();
+  });
+
+  // rótulos
+  var centros = centrosMunicipios(), ocupados = [];
+  cx.textAlign = "center"; cx.textBaseline = "middle"; cx.font = "700 " + Math.round(W / 60) + "px 'Inter Tight', Arial, sans-serif";
+  Object.keys(centros).forEach(function (m) {
+    if (mun !== null && +m !== mun) return;
+    var q = P(centros[m][0], centros[m][1]); if (q[0] < 0 || q[0] > W || q[1] < 0 || q[1] > H) return;
+    var t = decodificar("municipio", +m), y = q[1] - raio * 1.6, x = q[0];
+    q = [x, q[1]];
+    // evita sobrepor outro rótulo: desce o nome até achar espaço livre
+    var lw = cx.measureText(t).width / 2 + 6, lh = W / 60 * 0.75 + 4;
+    for (var tent = 0; tent < 6 && ocupados.some(function (o) { return Math.abs(o[0] - q[0]) < o[2] + lw && Math.abs(o[1] - y) < lh * 2; }); tent++) y += lh * 2.1;
+    ocupados.push([q[0], y, lw]);
+    cx.lineWidth = 8; cx.strokeStyle = "rgba(255,255,255,0.95)"; cx.strokeText(t, q[0], y);
+    cx.fillStyle = "#1f2a30"; cx.fillText(t, q[0], y);
+  });
+  if (window.RMBS_GEO && mun === null) {
+    cx.font = "italic 600 " + Math.round(W / 70) + "px 'Inter Tight', Arial, sans-serif"; cx.fillStyle = "#7d93a3";
+    cx.fillText("Oceano Atlântico", W * 0.72, H * 0.86);
+  }
+
+  // pontos de maior concentração (numerados)
+  (opts.destaques || []).forEach(function (h, k) {
+    var q = P(h.lon, h.lat), r = Math.round(W / 95);
+    cx.beginPath(); cx.arc(q[0], q[1], r * 1.25, 0, Math.PI * 2); cx.strokeStyle = "#1f2a30"; cx.lineWidth = 2.5; cx.stroke();
+    var bx = q[0] + r * 1.6, by = q[1] + r * 1.6;   // número abaixo e à direita, longe dos nomes (que ficam acima)
+    cx.beginPath(); cx.arc(bx, by, r, 0, Math.PI * 2); cx.fillStyle = "#1f2a30"; cx.fill(); cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.stroke();
+    cx.textAlign = "center"; cx.fillStyle = "#fff"; cx.font = "800 " + Math.round(r * 1.3) + "px 'Inter Tight', Arial, sans-serif";
+    cx.fillText(String(k + 1), bx, by + 1);
+  });
+
+  // escala, norte e créditos
+  var km = [1, 2, 5, 10, 20].filter(function (k) { return k * kmPx < W * 0.18; }).pop() || 1, bar = km * kmPx;
+  cx.fillStyle = "rgba(255,255,255,0.85)"; cx.fillRect(18, H - 70, bar + 26, 54);
+  cx.fillStyle = "#1f2a30"; cx.fillRect(30, H - 30, bar, 6);
+  cx.textAlign = "left"; cx.font = "700 22px 'Inter Tight', Arial, sans-serif"; cx.fillText(km + " km", 30, H - 48);
+  cx.textAlign = "right"; cx.font = "800 26px 'Inter Tight', Arial, sans-serif"; cx.fillText("N ↑", W - 24, 38);
+  cx.font = "500 17px 'Inter Tight', Arial, sans-serif"; cx.fillStyle = "#4f5b63";
+  cx.fillText(window.RMBS_GEO ? "Limites municipais: IBGE · Dados: Infosiga-SP" : "Dados: Infosiga-SP", W - 24, H - 18);
   return cv.toDataURL("image/png");
+}
+
+/** Células de ~1 km com mais óbitos, afastadas entre si por pelo menos 2,5 km. */
+function pontosCriticos(S, max) {
+  var dLa = 0.009, dLo = 0.0098, c = {};
+  S.forEach(function (i) {
+    if (SC.fatal[i] !== 1 || SC.lat[i] === null || !SC.n_obitos[i]) return;
+    var k = Math.floor(SC.lat[i] / dLa) + "|" + Math.floor(SC.lon[i] / dLo);
+    if (!c[k]) c[k] = { n: 0, la: 0, lo: 0, mun: {} };
+    c[k].n += SC.n_obitos[i]; c[k].la += SC.lat[i] * SC.n_obitos[i]; c[k].lo += SC.lon[i] * SC.n_obitos[i];
+    c[k].mun[SC.municipio[i]] = (c[k].mun[SC.municipio[i]] || 0) + SC.n_obitos[i];
+  });
+  var l = Object.keys(c).map(function (k) {
+    var x = c[k], m = Object.keys(x.mun).sort(function (a, b) { return x.mun[b] - x.mun[a]; })[0];
+    return { n: x.n, lat: x.la / x.n, lon: x.lo / x.n, municipio: +m };
+  }).filter(function (x) { return x.n >= 5; }).sort(function (a, b) { return b.n - a.n; });
+  var out = [];
+  l.forEach(function (x) {
+    if (out.length >= max) return;
+    var longe = out.every(function (o) { var dy = (o.lat - x.lat) * 111.32, dx = (o.lon - x.lon) * 111.32 * Math.cos(x.lat * Math.PI / 180); return Math.sqrt(dx * dx + dy * dy) > 2.5; });
+    if (longe) out.push(x);
+  });
+  return out;
 }
 
 // ---------- 7. Quando ----------
@@ -647,13 +827,24 @@ function secQuando(ctx, num, s) {
 
   var P = [];
   if (!ctx.poucos) {
-    if (ins.I10) P.push("O pico de mortes ocorre <b>" + DIAS_LONGO[ins.I10.d] + ", entre " + ins.I10.h + "h e " + (ins.I10.h + 1) + "h</b>. Noites e madrugadas de fim de semana concentram as células mais escuras da grade.");
-    if (ctx.valido && ins.I11.madrugada && ins.I11.tarde) P.push("De madrugada, a letalidade é <b>" + fmtDec(ins.I11.madrugada / ins.I11.tarde) + "× a da tarde</b>. Menos trânsito, mais velocidade, menos visibilidade e consumo de álcool são fatores associados.");
+    if (ctx.okPico) P.push("A hora com mais mortes é <b>" + DIAS_LONGO[ins.I10.d] + ", entre " + ins.I10.h + "h e " + (ins.I10.h + 1) + "h</b> (" + fmtNum(ins.I10.v) + " óbitos)." +
+      (ctx.pctFdsNoite !== null ? " Noites e madrugadas de sábado e domingo (18h–6h) somam <b>" + fmtPct(ctx.pctFdsNoite) + " dos óbitos</b>, embora sejam só 14% das horas da semana." : ""));
+    else if (ctx.obitosComHora) P.push("Há poucos óbitos com hora registrada neste recorte (" + fmtNum(ctx.obitosComHora) + ") para apontar uma hora de pico confiável; use a grade só como referência.");
+    if (ctx.valido && ins.I11.madrugada && ins.I11.tarde) P.push("De madrugada, a letalidade é <b>" + fmtDec(ins.I11.madrugada / ins.I11.tarde) + "× a da tarde</b>. Os dados não dizem o porquê; as hipóteses mais citadas em estudos de segurança viária são velocidade maior com as vias vazias, menos visibilidade, cansaço e consumo de álcool.");
     if (ctx.valido && ctx.I12) P.push("Entre as combinações com pelo menos " + MIN_SIN_FRASE + " sinistros, a pior é <b>" + esc(decodificar("tipo_via", ctx.I12.via).toLowerCase()) + " de " + esc(rotSemHora("turno", ctx.I12.turno).toLowerCase()) + "</b>: " + fmtDec(ctx.I12.letalidade) + " óbitos a cada 100 sinistros (" + fmtNum(ctx.I12.sinistros) + " sinistros).");
     var mm = porMes.slice().sort(function (a, b) { return b.ob - a.ob; })[0];
     var media = (porMes.reduce(function (a, x) { return a + x.ob; }, 0) - mm.ob) / 11;
-    P.push("<b>" + esc(nomeMes(mm.m)) + "</b> é o mês com mais óbitos (" + fmtNum(mm.ob) + ", contra média de " + fmtDec(media, 0) + " nos outros meses)." +
-      (ctx.valido && ins.I14.verao !== null ? (ins.I14.verao > ins.I14.resto * 1.1 ? " No verão a letalidade também é maior." : " Mas a letalidade no verão (" + fmtDec(ins.I14.verao) + ") não é maior que no resto do ano (" + fmtDec(ins.I14.resto) + "): a temporada aumenta o <b>volume</b> de sinistros, não a gravidade de cada um.") : ""));
+    if (ctx.obitos >= 100) {
+      var frM = "<b>" + esc(nomeMes(mm.m)) + "</b> é o mês com mais óbitos (" + fmtNum(mm.ob) + ", contra média de " + fmtDec(media, 0) + " nos outros meses).";
+      if (ctx.valido && ins.I14.verao !== null && ins.I14.resto !== null) {
+        var mesesV = porMes.filter(function (x) { return x.m === 12 || x.m <= 2; }), mesesR = porMes.filter(function (x) { return x.m > 2 && x.m < 12; });
+        var sinV = mesesV.reduce(function (a, x) { return a + x.sin; }, 0) / 3, sinR = mesesR.reduce(function (a, x) { return a + x.sin; }, 0) / 9;
+        var maisVolume = sinV > sinR * 1.05;
+        if (ins.I14.verao > ins.I14.resto * 1.1) frM += " No verão, cada sinistro também é mais grave (letalidade " + fmtDec(ins.I14.verao) + " contra " + fmtDec(ins.I14.resto) + ").";
+        else frM += " A letalidade no verão (" + fmtDec(ins.I14.verao) + ") não é maior que no resto do ano (" + fmtDec(ins.I14.resto) + ")" + (maisVolume ? ": os meses de verão têm <b>mais sinistros</b> (média de " + fmtNum(sinV) + " por mês, contra " + fmtNum(sinR) + "), mas não sinistros mais graves." : ": a diferença de óbitos entre os meses não vem de sinistros mais graves.");
+      }
+      P.push(frM);
+    }
   } else P.push("Poucos casos neste recorte para afirmar um padrão.");
   html += leitura(P);
   return html;
@@ -664,7 +855,7 @@ function secComo(ctx, num, s) {
   var S = ctx.S, ins = ctx.ins;
   var html = cabSecao(num, s);
   html += explica("Gravidade conforme o tipo de sinistro (colisão, atropelamento, choque) e conforme quem estava envolvido (moto, pedestre, bicicleta, ônibus ou caminhão).",
-    "Compare cada barra com a <b>média geral</b>. Um sinistro pode ter mais de um tipo de envolvido; por isso as barras de envolvidos não somam 100%.");
+    "A <b>letalidade</b> mede a gravidade de cada sinistro; a <b>parcela dos óbitos</b> mostra onde está o volume de mortes. As duas coisas são diferentes: leia sempre juntas. Um sinistro pode ter mais de um tipo de envolvido, por isso as parcelas não somam 100%.");
   if (!ctx.valido) {
     html += alerta("Antes de " + inicioNaoFatais() + " só há registros fatais: as taxas não são calculadas. Abaixo, o número de óbitos.");
     html += bloco("Óbitos por tipo de sinistro", "", barrasCategoria(S, "tipo_sinistro", "obitos", { ordenar: true }).html);
@@ -676,21 +867,30 @@ function secComo(ctx, num, s) {
     var r = letalidadeSe(S, function (i) { return SC[e[0]][i] === 1; });
     return { rotulo: e[1], valor: r.letalidade, sinistros: r.sinistros };
   }).sort(function (a, b) { return (b.valor || 0) - (a.valor || 0); });
-  var maxE = Math.max.apply(null, env.map(function (x) { return x.valor || 0; }).concat([media || 0.01]));
-  var itensE = env.map(function (x) { return { rotulo: x.rotulo, valor: x.valor, texto: fmtDec(x.valor) + (x.sinistros < MIN_SIN ? " *" : ""), cor: corPorValor(x.valor, maxE), cinza: x.sinistros < MIN_SIN }; });
-  itensE.push({ rotulo: "Média geral", valor: media, texto: fmtDec(media), cor: "#8b979f", realce: true });
+  var obTot = ctx.obitos;
+  env.forEach(function (x) { var r = letalidadeSe(S, function (i) { return SC[{ "Com pedestre": "env_pedestre", "Com bicicleta": "env_bicicleta", "Com ônibus ou caminhão": "env_pesado", "Com moto": "env_moto" }[x.rotulo]][i] === 1; }); x.obitos = r.obitos; });
+  var tabEnv = '<table class="tab"><thead><tr><th>Sinistros…</th><th class="n">% dos sinistros</th><th class="n">% dos óbitos</th><th class="n">Letalidade</th></tr></thead><tbody>' +
+    env.map(function (x) { return "<tr><td>" + esc(x.rotulo.toLowerCase()) + '</td><td class="n">' + fmtPct(S.length ? x.sinistros / S.length * 100 : null) + '</td><td class="n"><b>' + fmtPct(obTot ? x.obitos / obTot * 100 : null) + '</b></td><td class="n">' + fmtDec(x.valor) + (x.sinistros < MIN_SIN ? " *" : "") + "</td></tr>"; }).join("") +
+    '<tr><td><b>todos</b></td><td class="n">100%</td><td class="n">100%</td><td class="n"><b>' + fmtDec(media) + "</b></td></tr></tbody></table>";
   html += '<div class="duas-col">' + bloco("Letalidade por tipo de sinistro", "óbitos/100 sinistros", tipo.html) +
-    bloco("Letalidade por envolvido", "óbitos/100 sinistros", barras(itensE, { max: maxE, largo: true })) + "</div>";
+    bloco("Por tipo de envolvido", "volume e gravidade", tabEnv) + "</div>";
+  var mz = ctx.motoSin;
+  if (mz && mz.pct_sinistros !== null && mz.pct_sinistros >= 25 && !ctx.poucos) {
+    html += leitura([
+      "Sinistros com moto têm letalidade " + fmtDec(mz.letalidade) + ", perto da média (" + fmtDec(media) + "). Isso <b>não</b> quer dizer que a moto seja segura: como " + fmtPct(mz.pct_sinistros) + " de todos os sinistros envolvem moto, eles praticamente <b>são</b> a média — a conta compara as motos com elas mesmas.",
+      "O que mostra o perigo é o risco <b>por pessoa</b>" + (ctx.motoVsAuto ? ": a cada 100 motociclistas envolvidos em sinistros, " + fmtDec(ctx.motoVsAuto.moto) + " morreram, contra " + fmtDec(ctx.motoVsAuto.auto) + " a cada 100 ocupantes de automóvel (" + fmtDec(ctx.motoVsAuto.razao) + "× mais)" : "") + ". E os sinistros com moto concentram <b>" + fmtPct(mz.pct_obitos) + " dos óbitos</b>."
+    ], "Por que a moto aparece “na média”?");
+  }
   var volume = agruparPor(S, "tipo_sinistro").sort(function (a, b) { return b.obitos - a.obitos; });
   html += bloco("Óbitos por tipo de sinistro", "volume no período", barrasCategoria(S, "tipo_sinistro", "obitos", { ordenar: true }).html);
 
   var P = [];
   if (!ctx.poucos) {
     if (ins.I15.atropelamento) P.push("Os <b>atropelamentos</b> são os mais letais: " + fmtDec(ins.I15.atropelamento) + " óbitos a cada 100, contra " + fmtDec(ins.I15.colisao) + " nas colisões.");
-    var moto = env.filter(function (x) { return x.rotulo === "Com moto"; })[0];
-    if (moto && moto.valor !== null) P.push("Sinistros com moto têm letalidade de " + fmtDec(moto.valor) + " (média: " + fmtDec(media) + "). " + (Math.abs(moto.valor - media) / media < 0.15 ? "A moto concentra óbitos pelo <b>grande volume</b> de sinistros, não por ser mais letal em cada um." : (moto.valor > media ? "Ou seja, eles são mais graves que a média." : "Ou seja, a moto concentra óbitos pelo volume, não por gravidade maior.")));
+    var ped = env.filter(function (x) { return x.rotulo === "Com pedestre"; })[0];
+    if (ped && ped.sinistros >= MIN_SIN_FRASE && obTot) P.push("Sinistros com pedestre são só " + fmtPct(ped.sinistros / S.length * 100) + " do total, mas respondem por <b>" + fmtPct(ped.obitos / obTot * 100) + " dos óbitos</b>.");
     var pes = env.filter(function (x) { return x.rotulo === "Com ônibus ou caminhão"; })[0];
-    if (pes && pes.valor !== null && pes.valor > media * 1.5) P.push("Sinistros com <b>ônibus ou caminhão</b> são " + fmtDec(pes.valor / media) + "× mais letais que a média: o peso do veículo pesa no resultado.");
+    if (pes && pes.valor !== null && pes.sinistros >= MIN_SIN_FRASE && pes.valor > media * 1.5) P.push("Sinistros com <b>ônibus ou caminhão</b> são " + fmtDec(pes.valor / media) + "× mais letais que a média. A grande diferença de massa entre os veículos é a explicação mais provável.");
     if (volume[0]) P.push("Em volume, " + esc(decodificar("tipo_sinistro", volume[0].idx).toLowerCase()) + " é o tipo que mais mata (" + fmtNum(volume[0].obitos) + " óbitos).");
   } else P.push("Poucos casos neste recorte para afirmar um padrão.");
   html += leitura(P);
@@ -714,7 +914,7 @@ function secIA(ctx, num, s) {
 
   // fatores
   var fat = (M.shap_categorias || []).filter(function (x) { return x.shap_medio > 0; }).slice(0, 7);
-  if (fat.length) html += bloco("Circunstâncias que mais aumentam a chance de um sinistro ser fatal", "segundo o modelo; ao lado, a % real de sinistros fatais nessa circunstância",
+  if (fat.length) html += bloco("Circunstâncias mais associadas a sinistros fatais", "segundo o modelo (associação, não causa); ao lado, a % real de sinistros fatais nessa circunstância",
     '<ul class="fatores">' + fat.map(function (x) { return '<li><span class="tx"><b>' + esc(x.rotulo_variavel || x.variavel) + ": " + esc(x.rotulo) + "</b> — " + esc(x.explicacao) + '</span><span class="tf">' + (x.taxa_fatal !== undefined ? fmtPct(x.taxa_fatal) : "—") + "<small>fatais · " + fmtNum(x.n) + " sin.</small></span></li>"; }).join("") + "</ul>");
   if ((M.regras_arvore || []).length) html += bloco("Combinações de maior risco", "regras simples extraídas de uma árvore de decisão (grupos com pelo menos 200 sinistros)",
     '<ul class="fatores">' + M.regras_arvore.slice(0, 4).map(function (r) { return '<li><span class="tx">' + esc(r.texto) + '</span><span class="tf">' + fmtNum(r.n) + "<small>sinistros</small></span></li>"; }).join("") + "</ul>");
@@ -724,13 +924,14 @@ function secIA(ctx, num, s) {
   html += bloco("Ranking de prioridade — municípios", esc(M.ranking.descricao_score || ""),
     '<table class="tab"><thead><tr><th>#</th><th>Município</th><th class="n">Óbitos</th><th class="n">Letalidade</th><th class="n">Óbitos/100 mil hab./ano</th><th>Nota de prioridade</th></tr></thead><tbody>' +
     rm.map(function (r) { return "<tr" + (r.municipio === ctx.c.municipio ? ' class="realce"' : "") + "><td>" + r.posicao + "º</td><td>" + esc(decodificar("municipio", r.municipio)) + '</td><td class="n">' + fmtNum(r.obitos) + '</td><td class="n">' + fmtDec(r.letalidade) + '</td><td class="n">' + (r.obitos_100mil !== null && r.obitos_100mil !== undefined ? fmtDec(r.obitos_100mil) : "—") + '</td><td><span class="score" style="width:' + (r.score * 0.28).toFixed(1) + 'mm"></span>' + r.score + "</td></tr>"; }).join("") + "</tbody></table>");
-  var rp = (M.ranking.periodos || []).slice(0, 8), rf = (M.ranking.perfis || []).slice(0, 8);
+  var rp = (M.ranking.periodos || []).slice(0, 8), rf = (M.ranking.perfis || []).slice().sort(function (a, b) { return b.obitos - a.obitos; }).slice(0, 8);
   html += '<div class="duas-col">' +
     bloco("Períodos mais críticos", "dia da semana × turno · top 8", '<table class="tab"><thead><tr><th>#</th><th>Quando</th><th class="n">Óbitos</th><th class="n">Nota</th></tr></thead><tbody>' +
       rp.map(function (r) { return "<tr><td>" + r.posicao + "º</td><td>" + esc(decodificar("dia_semana", r.dia_semana)) + " · " + esc(rotSemHora("turno", r.turno).toLowerCase()) + '</td><td class="n">' + fmtNum(r.obitos) + '</td><td class="n">' + r.score + "</td></tr>"; }).join("") + "</tbody></table>") +
-    bloco("Perfis de vítima mais críticos", "meio de transporte × idade · top 8", '<table class="tab"><thead><tr><th>#</th><th>Perfil</th><th class="n">Óbitos</th><th class="n">Nota</th></tr></thead><tbody>' +
-      rf.map(function (r) { return "<tr><td>" + r.posicao + "º</td><td>" + esc(decodificar("modo_vitima", r.modo_vitima)) + ", " + esc(decodificar("faixa_etaria", r.faixa_etaria)) + (r.faixa_etaria === IDX.idoso ? "" : " anos") + '</td><td class="n">' + fmtNum(r.obitos) + '</td><td class="n">' + r.score + "</td></tr>"; }).join("") + "</tbody></table>") +
-  "</div>";
+    bloco("Perfis de vítima com mais óbitos", "meio de transporte × idade · top 8 · ordenado por óbitos", '<table class="tab"><thead><tr><th>#</th><th>Perfil</th><th class="n">Óbitos</th><th class="n">% dos óbitos</th></tr></thead><tbody>' +
+      rf.map(function (r, k) { return "<tr><td>" + (k + 1) + "º</td><td>" + esc(rotPessoa(r.modo_vitima)) + ", " + esc(decodificar("faixa_etaria", r.faixa_etaria)) + (r.faixa_etaria === IDX.idoso ? "" : " anos") + '</td><td class="n">' + fmtNum(r.obitos) + '</td><td class="n">' + fmtPct(r.pct_obitos) + "</td></tr>"; }).join("") + "</tbody></table>") +
+  "</div>" +
+  '<p class="nota">Os perfis estão ordenados pelo número de óbitos. A nota de prioridade calculada para perfis usa a letalidade por pessoa, que fica distorcida para ciclistas (feridos de bicicleta raramente são registrados como ciclistas, o que faz a taxa parecer perto de 100%); por isso ela não é usada aqui.</p>';
 
   // qualidade do modelo
   if (esc_) {

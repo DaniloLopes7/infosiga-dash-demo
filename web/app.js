@@ -202,7 +202,9 @@ function renderPanorama(S, V) {
   el("kpi-nota").textContent = notas.join(" ");
 
   // Destaques
-  el("destaques").innerHTML = gerarDestaques(ins, f, "panorama").map(function (t) { return "<li>" + t + "</li>"; }).join("");
+  var fr = gerarDestaques(ins, f, "panorama"), rp = riscoMotoAuto(V);
+  if (rp && fr.length > 1) fr.splice(1, 0, "Por pessoa, a moto é o meio motorizado mais perigoso: morrem <b>" + fmtDec(rp.moto) + " a cada 100 motociclistas</b> envolvidos em sinistros, contra " + fmtDec(rp.auto) + " a cada 100 ocupantes de automóvel (<b>" + fmtDec(rp.razao) + "× mais</b>).");
+  el("destaques").innerHTML = fr.map(function (t) { return "<li>" + t + "</li>"; }).join("");
 
   // Óbitos por município (I08) — cartões selecionáveis em grade
   var todos = filtrarSinistros(Object.assign({}, f, { municipio: null }));
@@ -347,6 +349,22 @@ function renderStatusMunicipios(S) {
   if (na) na.textContent = fmtNum(aten);
 }
 
+/** Óbitos a cada 100 pessoas envolvidas, por meio de transporte (todas as gravidades).
+ *  Responde "quem corre mais risco de morrer"; diferente da letalidade, que é por sinistro.
+ *  Só devolve a comparação moto × automóvel com ao menos 300 envolvidos em cada grupo. */
+function riscoMotoAuto(V) {
+  var env = {}, ob = {};
+  V.forEach(function (i) {
+    var m = VC.modo_vitima[i];
+    env[m] = (env[m] || 0) + VC.n[i];
+    if (VC.gravidade[i] === IDX.fatal) ob[m] = (ob[m] || 0) + VC.n[i];
+  });
+  function taxa(m) { return env[m] >= 300 ? (ob[m] || 0) / env[m] * 100 : null; }
+  var mo = taxa(IDX.moto), au = taxa(IDX.automovel);
+  if (mo === null || au === null || !au) return null;
+  return { moto: mo, auto: au, razao: mo / au, ped: taxa(IDX.pedestre) };
+}
+
 /** I01–I03: óbitos (ou óbitos + graves) por meio de transporte. */
 function renderModoVitima(V, f) {
   var gravs = gravidadesBase(f);
@@ -361,7 +379,7 @@ function renderModoVitima(V, f) {
   el("graf-modo-vitima").innerHTML = barrasHorizontais(itens.map(function (x) {
     var p = x.n / r.total * 100;
     return { rotulo: x.rotulo, valor: x.n, texto: fmtDec(p, 0) + "%", cinza: x.cinza, dica: fmtNum(x.n) + " pessoas (" + fmtPct(p) + ")" };
-  }), { max: max });
+  }), { max: max }) + (f.gravidade_vitima === "fatal_grave" ? '<p class="nota">Cuidado com ciclistas nesta base: no Infosiga, feridos de bicicleta quase nunca são registrados como ciclistas (só os mortos). A parcela de ciclistas aparece menor do que é na realidade.</p>' : "");
 }
 
 /** I09: letalidade por município, sem "Não informado". */
@@ -610,8 +628,20 @@ function renderMapa(S, V) {
     var m3 = Math.max.apply(null, lts.map(function (o) { return o.x.letalidade || 0; }));
     el("graf-letalidade-tipo").innerHTML = barrasHorizontais(lts.map(function (o) {
       return { rotulo: o.rotulo, valor: o.x.letalidade, texto: fmtDec(o.x.letalidade), cor: corSeveridade(o.x.letalidade, m3), dica: fmtNum(o.x.obitos) + " óbitos em " + fmtNum(o.x.sinistros) + " sinistros" };
-    }), { larga: true }) + '<p class="nota">Moto concentra óbitos pelo volume, não por ser mais letal por sinistro.</p>';
+    }), { larga: true }) + notaMotoI15(S, V);
   }
+}
+
+/** Explica por que "Com moto" aparece perto da média: metade dos sinistros envolve moto. */
+function notaMotoI15(S, V) {
+  var nMoto = 0, obMoto = 0, ob = 0;
+  S.forEach(function (i) { ob += SC.n_obitos[i]; if (SC.env_moto[i] === 1) { nMoto++; obMoto += SC.n_obitos[i]; } });
+  if (!S.length || nMoto < 30) return "";
+  var t = '<p class="nota"><b>Por que “com moto” fica perto da média?</b> ' + fmtPct(nMoto / S.length * 100) + " dos sinistros envolvem moto, então eles praticamente <i>são</i> a média" +
+    (ob ? " e concentram " + fmtPct(obMoto / ob * 100) + " dos óbitos" : "") + ". Isso não quer dizer que a moto seja segura.";
+  var rp = riscoMotoAuto(V);
+  if (rp) t += " Por pessoa, morrem " + fmtDec(rp.moto) + " a cada 100 motociclistas envolvidos, contra " + fmtDec(rp.auto) + " a cada 100 ocupantes de automóvel (" + fmtDec(rp.razao) + "× mais).";
+  return t + "</p>";
 }
 
 // ===================== PRIORIZAÇÃO =====================
@@ -690,18 +720,24 @@ function renderPriorizacao() {
   function listaRank(id, itens, chave, rotulo, extra) {
     if (!itens.length) { el(id).innerHTML = vazio("Ranking indisponível."); return; }
     var aberto = listaRankingAberta[chave], mostrar = aberto ? itens : itens.slice(0, 5);
-    el(id).innerHTML = '<div class="grade grade-rank"><span class="cabc">#</span><span class="cabc">' + rotulo + '</span><span class="cabc r">Score</span><span class="cabc r">' + extra.cab + "</span>" +
-      mostrar.map(function (x) {
-        return '<span class="pos">' + x.posicao + "</span><span>" + extra.nome(x) + '</span><span class="n r" style="color:' + corScore(x.score) + '">' + x.score + '</span><span class="n r sub">' + extra.val(x) + "</span>";
-      }).join("") + "</div>" + (itens.length > 5 ? '<button type="button" class="ver-mais" data-ver="' + chave + '">' + (aberto ? "Mostrar menos" : "Ver todos (" + itens.length + ")") + "</button>" : "");
+    var cab3 = extra.cab3 || "Score";
+    el(id).innerHTML = '<div class="grade grade-rank"><span class="cabc">#</span><span class="cabc">' + rotulo + '</span><span class="cabc r">' + cab3 + '</span><span class="cabc r">' + extra.cab + "</span>" +
+      mostrar.map(function (x, k) {
+        var c3 = extra.val3 ? '<span class="n r">' + extra.val3(x) + "</span>" : '<span class="n r" style="color:' + corScore(x.score) + '">' + x.score + "</span>";
+        return '<span class="pos">' + (extra.val3 ? k + 1 : x.posicao) + "</span><span>" + extra.nome(x) + "</span>" + c3 + '<span class="n r sub">' + extra.val(x) + "</span>";
+      }).join("") + "</div>" + (itens.length > 5 ? '<button type="button" class="ver-mais" data-ver="' + chave + '">' + (aberto ? "Mostrar menos" : "Ver todos (" + itens.length + ")") + "</button>" : "") +
+      (extra.nota ? '<p class="nota">' + extra.nota + "</p>" : "");
     var b = el(id).querySelector("[data-ver]");
     if (b) b.addEventListener("click", function () { listaRankingAberta[chave] = !listaRankingAberta[chave]; renderPriorizacao(); });
   }
   var dias = DADOS.meta.dicionarios.dia_semana;
   listaRank("ranking-periodos", (rk.periodos || []).slice().sort(function (a, b) { return a.posicao - b.posicao; }), "periodos", "Dia · turno",
     { cab: "Óbitos", nome: function (x) { return esc(decodificar("dia_semana", x.dia_semana)) + " · " + esc(decodificar("turno", x.turno).split(" (")[0]); }, val: function (x) { return fmtNum(x.obitos); } });
-  listaRank("ranking-perfis", (rk.perfis || []).slice().sort(function (a, b) { return a.posicao - b.posicao; }), "perfis", "Perfil",
-    { cab: "% óbitos", nome: function (x) { return esc(decodificar("modo_vitima", x.modo_vitima)) + " · " + esc(decodificar("faixa_etaria", x.faixa_etaria)); }, val: function (x) { return fmtPct(x.pct_obitos); } });
+  // Perfis: ordenados por óbitos. A nota do BACK usa "letalidade por pessoa", que fica perto de 100%
+  // para ciclistas (feridos de bicicleta quase nunca são registrados como ciclistas) e distorce a ordem.
+  listaRank("ranking-perfis", (rk.perfis || []).slice().sort(function (a, b) { return (b.obitos - a.obitos) || (a.posicao - b.posicao); }), "perfis", "Perfil",
+    { cab: "% óbitos", cab3: "Óbitos", val3: function (x) { return fmtNum(x.obitos); },
+      nota: "Ordenado pelo número de óbitos. A nota de prioridade calculada para perfis não é mostrada: ela usa a letalidade por pessoa, que fica distorcida para ciclistas (feridos de bicicleta raramente são registrados como ciclistas, o que faz a taxa parecer perto de 100%).", nome: function (x) { return esc(decodificar("modo_vitima", x.modo_vitima)) + " · " + esc(decodificar("faixa_etaria", x.faixa_etaria)); }, val: function (x) { return fmtPct(x.pct_obitos); } });
 
   // nota do método
   var metodo = M.metodo_ranking === "modelo" ? '<span class="selo">Ranking com modelo de IA</span>' : '<span class="selo alerta">Ranking só por indicadores (sem modelo)</span>';

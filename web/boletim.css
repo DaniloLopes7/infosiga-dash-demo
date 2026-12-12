@@ -90,7 +90,7 @@ button, input, select, textarea { font-family: inherit; }
 .doc b, .doc strong { color: #111; }
 
 /* cabeçalho de seção */
-.cab-secao { break-after: avoid; display: flex; align-items: flex-end; gap: 4mm; border-bottom: 2.4pt solid var(--vermelho); padding-bottom: 2.5mm; margin-bottom: 5mm; }
+.cab-secao { break-after: avoid; break-inside: avoid; page-break-inside: avoid; display: flex; align-items: flex-end; gap: 4mm; border-bottom: 2.4pt solid var(--vermelho); padding-bottom: 2.5mm; margin-bottom: 5mm; }
 .cab-secao .num { font-size: 30pt; font-weight: 800; color: var(--vermelho); line-height: .9; }
 .cab-secao .tt { flex: 1; }
 .cab-secao .pergunta { font-size: 10pt; color: var(--mudo); margin: 0; }
@@ -136,6 +136,7 @@ button, input, select, textarea { font-family: inherit; }
 /* barras horizontais */
 .barras .linha { display: grid; grid-template-columns: 34mm 1fr 24mm; align-items: center; gap: 2.5mm; margin: 0 0 1.6mm; font-size: 9pt; }
 .barras.rot-largo .linha { grid-template-columns: 46mm 1fr 24mm; }
+.barras.val-largo .linha { grid-template-columns: 46mm 1fr 40mm; }
 .barras .rot { color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .barras .trilho { height: 4mm; background: var(--cinza-claro); border-radius: 1mm; overflow: hidden; }
 .barras .trilho > div { height: 100%; background: var(--grafite-2); border-radius: 1mm; }
@@ -194,8 +195,12 @@ table.matriz th.l { text-align: left; color: var(--grafite); }
 table.matriz td { text-align: center; padding: 2.6mm 1mm; border-radius: 1.2mm; font-weight: 800; font-size: 11pt; }
 table.matriz td small { display: block; font-size: 7pt; font-weight: 600; opacity: .85; }
 
-/* mapa de densidade */
-.mapa-dens { width: 100%; border: 0.6pt solid var(--cinza-linha); border-radius: 2mm; display: block; }
+/* mapas de calor */
+.mapa-calor { width: auto; max-width: 100%; max-height: 100mm; margin: 0 auto; border: 0.6pt solid var(--cinza-linha); border-radius: 2mm; display: block; }
+.legenda-calor { display: flex; align-items: center; gap: 2mm; font-size: 8pt; color: var(--mudo); margin: 1.6mm 0 0; }
+.legenda-calor i { display: block; width: 45mm; height: 2.6mm; border-radius: 1mm; background: linear-gradient(90deg, #fff3c4, #fdc65a 30%, #f07c2e 55%, #c8140c 78%, #5a0000); }
+ol.criticos { margin: 2.5mm 0 0; padding-left: 5mm; font-size: 9pt; line-height: 1.45; }
+ol.criticos li { margin-bottom: .8mm; }
 
 /* fatores do modelo */
 .fatores { list-style: none; padding: 0; margin: 0 0 4mm; }
